@@ -1,0 +1,142 @@
+<?php
+require __DIR__ . '/includes/bootstrap.php';
+$user = require_role('advisor');
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advisor Dashboard · Student Performance Prediction 🎓</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="assets/vendor/chart.umd.min.js?v=<?= (int) @filemtime(__DIR__ . '/assets/vendor/chart.umd.min.js') ?>"></script>
+  <link rel="stylesheet" href="assets/styles.css?v=<?= (int) @filemtime(__DIR__ . '/assets/styles.css') ?>" />
+</head>
+<body>
+<div id="app-page" class="page">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main-content">
+
+    <!-- VIEW: Advisee Overview -->
+    <div class="view" id="view-overview">
+      <div class="page-header">
+        <h1>🧑‍💼 Advisee Overview</h1>
+        <p>Track the students assigned to you, spot who needs a conversation first, and see which subjects are behind it.</p>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">🍩 Advisee Risk Distribution</div>
+          <div class="chart-wrap"><canvas id="advPieChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🚨 Needs Attention First</div>
+          <div class="card-subtitle" style="margin-bottom:0.75rem">Ranked by risk level, then number of problematic subjects</div>
+          <div id="attention-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="justify-content:space-between">📋 My Advisees <a class="btn btn-ghost btn-sm" href="api/export_csv.php" download>📥 Export CSV</a></div>
+        <div class="roster-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="roster-search" placeholder="Search by name, matric no, department, course, lecturer..." oninput="renderAdviseeTable()" />
+            <button id="clear-search" class="clear-btn hidden" onclick="clearRosterSearch()" title="Clear search">✕</button>
+          </div>
+          <div class="filter-row" style="margin-bottom:0">
+            <span style="font-size:0.8rem;color:var(--text3);align-self:center">Risk:</span>
+            <span class="filter-chip chip-high on" id="chip-high" onclick="toggleChip('high')">🔴 High</span>
+            <span class="filter-chip chip-med on"  id="chip-med"  onclick="toggleChip('med')">🟡 Medium</span>
+            <span class="filter-chip chip-low on"  id="chip-low"  onclick="toggleChip('low')">🟢 Low</span>
+          </div>
+        </div>
+        <div class="table-wrap records-table-wrap">
+          <table id="roster-table">
+            <thead><tr><th>Matric No</th><th>Student Name</th><th>Attendance</th><th>Predicted Final</th><th>Problem Courses</th><th>Overall Risk</th><th>Action</th></tr></thead>
+            <tbody id="roster-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: Advisee Detail -->
+    <div class="view" id="view-detail">
+      <div class="page-header">
+        <h1>🔍 Advisee Detail &amp; Support Plan</h1>
+        <p>Review one advisee's indicators and subject-by-subject diagnosis, then record your advising notes.</p>
+      </div>
+
+      <div class="card mb-4">
+        <label>Select Advisee</label>
+        <select id="detail-select" onchange="renderDetail()" style="margin-bottom:0"></select>
+      </div>
+
+      <div id="detail-empty" class="hidden">
+        <div class="alert alert-warning">⚠️ No students are assigned to you yet. Ask the lecturer to assign you as Academic Advisor when adding student data.</div>
+      </div>
+
+      <div id="detail-content">
+        <div id="detail-banner" class="risk-banner low">🟢 LOW RISK</div>
+        <div class="card mb-4">
+          <label>Course</label>
+          <select id="detail-course" onchange="renderDetailCourse()" style="margin-bottom:0"></select>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">📊 Academic Profile</div>
+            <div class="metric-grid" id="detail-metrics"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📡 Performance Radar</div>
+            <div class="chart-wrap"><canvas id="radarChartAdv"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📚 Subject-by-Subject Diagnosis</div>
+          <div class="card-subtitle" style="margin-bottom:0.75rem">What is behind this student's risk level, and which lecturer to contact</div>
+          <div id="detail-subjects" style="overflow-x:auto"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">🤖 AI Prediction Confidence</div>
+            <div id="detail-conf"></div>
+            <div id="detail-pred" style="margin-top:0.75rem"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🧭 Suggested Advisor Actions</div>
+            <div id="detail-actions"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔎 Why this prediction?</div>
+          <div class="card-subtitle" style="margin-bottom:0.75rem">The assessments that push this student's risk up or down compared with the cohort the model was trained on</div>
+          <div id="detail-drivers"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📝 Advising Notes</div>
+          <div class="card-subtitle" style="margin-bottom:0.75rem">Saved with the student's record as a history. Only advisors and lecturers can see these notes.</div>
+          <textarea id="advisor-note" rows="4" placeholder="e.g. Met on 21 Oct. Agreed on a weekly study timetable and a follow-up in two weeks."></textarea>
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-top:0.75rem;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="saveAdvisorNote()">💾 Save Note</button>
+            <span id="note-status" style="font-size:0.8rem;color:var(--text3)"></span>
+          </div>
+          <div id="note-history" style="margin-top:1rem"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+<?= dashboard_boot_script($user) ?>
+<script src="assets/common.js?v=<?= (int) @filemtime(__DIR__ . '/assets/common.js') ?>"></script>
+<script src="assets/advisor.js?v=<?= (int) @filemtime(__DIR__ . '/assets/advisor.js') ?>"></script>
+</body>
+</html>

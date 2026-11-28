@@ -1,0 +1,248 @@
+{
+ "name": "Early-warning risk model",
+ "version": "20261112.2127",
+ "algorithm": "Multinomial logistic regression + ridge score regression",
+ "trained_at": "2026-11-12T21:27:18+00:00",
+ "trained_on_rows": 5000,
+ "sklearn_version": "1.9.1",
+ "target": "Risk class from final grade: D/F=High Risk, C=Medium Risk, A/B=Low Risk",
+ "features": [
+  {
+   "key": "midterm",
+   "label": "Midterm score",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "key": "assignments",
+   "label": "Assignments average",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "key": "quizzes",
+   "label": "Quizzes average",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "key": "participation",
+   "label": "Participation score",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "key": "projects",
+   "label": "Projects score",
+   "min": 0,
+   "max": 100
+  }
+ ],
+ "scaler": {
+  "mean": [
+   70.701924,
+   74.95631999999999,
+   74.836214,
+   49.96372,
+   74.78305
+  ],
+  "scale": [
+   17.434580922357267,
+   14.402846863644701,
+   14.422405078425859,
+   28.98688572029772,
+   14.540975533900744
+  ]
+ },
+ "classifier": {
+  "classes": [
+   "High Risk",
+   "Medium Risk",
+   "Low Risk"
+  ],
+  "coef": [
+   [
+    -0.9445341658782385,
+    -0.868141162848556,
+    -0.5390142360997484,
+    -0.5485877168139698,
+    -1.6040477145505339
+   ],
+   [
+    -0.01625899856058503,
+    0.00318527647899689,
+    0.003383828047761922,
+    -0.02361712078267205,
+    -0.09768127152592865
+   ],
+   [
+    0.9607931644388237,
+    0.8649558863695561,
+    0.5356304080519865,
+    0.5722048375966399,
+    1.7017289860764508
+   ]
+  ],
+  "intercept": [
+   0.6792504377437408,
+   1.276925718760604,
+   -1.9561761565043452
+  ]
+ },
+ "thresholds": {
+  "high": 0.44,
+  "medium_or_worse": 0.57
+ },
+ "regressor": {
+  "coef": [
+   0.1488695213683523,
+   0.15413613858988,
+   0.10143019154104,
+   0.04818936537558152,
+   0.29788338802410536
+  ],
+  "intercept": 17.2982579069854,
+  "residual_sd": 4.276
+ },
+ "grade_cutoffs": {
+  "A": 90,
+  "B": 80,
+  "C": 70,
+  "D": 60
+ },
+ "final_weights": {
+  "midterm": 0.15,
+  "final": 0.25,
+  "assignments": 0.15,
+  "quizzes": 0.1,
+  "participation": 0.05,
+  "projects": 0.3
+ },
+ "metrics": {
+  "holdout_rows": 1000,
+  "holdout": {
+   "accuracy": 0.676,
+   "balanced_accuracy": 0.6298,
+   "macro_f1": 0.6357,
+   "high_risk_recall": 0.7794,
+   "log_loss": 0.6486
+  },
+  "confusion_matrix": [
+   [
+    318,
+    90,
+    0
+   ],
+   [
+    113,
+    297,
+    51
+   ],
+   [
+    0,
+    70,
+    61
+   ]
+  ],
+  "confusion_labels": [
+   "High Risk",
+   "Medium Risk",
+   "Low Risk"
+  ],
+  "per_class": {
+   "High Risk": {
+    "recall": 0.779,
+    "precision": 0.738,
+    "support": 408
+   },
+   "Medium Risk": {
+    "recall": 0.644,
+    "precision": 0.65,
+    "support": 461
+   },
+   "Low Risk": {
+    "recall": 0.466,
+    "precision": 0.545,
+    "support": 131
+   }
+  },
+  "score_regression": {
+   "mae": 3.74,
+   "r2": 0.642
+  },
+  "majority_baseline_accuracy": 0.461,
+  "benchmark": [
+   {
+    "model": "Logistic Regression",
+    "inputs": "5 assessment scores",
+    "accuracy": 0.682,
+    "balanced_accuracy": 0.6198,
+    "macro_f1": 0.6334,
+    "high_risk_recall": 0.7377,
+    "log_loss": 0.6486
+   },
+   {
+    "model": "Random Forest",
+    "inputs": "5 assessment scores",
+    "accuracy": 0.657,
+    "balanced_accuracy": 0.588,
+    "macro_f1": 0.6023,
+    "high_risk_recall": 0.7132,
+    "log_loss": 0.6749
+   },
+   {
+    "model": "Gradient Boosting",
+    "inputs": "5 assessment scores",
+    "accuracy": 0.663,
+    "balanced_accuracy": 0.5962,
+    "macro_f1": 0.6108,
+    "high_risk_recall": 0.7181,
+    "log_loss": 0.6793
+   }
+  ],
+  "input_tests": [
+   {
+    "inputs": "5 assessment scores",
+    "accuracy": 0.682,
+    "balanced_accuracy": 0.6198,
+    "macro_f1": 0.6334,
+    "high_risk_recall": 0.7377,
+    "log_loss": 0.6486
+   },
+   {
+    "inputs": "+ attendance",
+    "accuracy": 0.681,
+    "balanced_accuracy": 0.6207,
+    "macro_f1": 0.6347,
+    "high_risk_recall": 0.7328,
+    "log_loss": 0.6491
+   },
+   {
+    "inputs": "+ attendance, study hours, stress, sleep",
+    "accuracy": 0.678,
+    "balanced_accuracy": 0.6169,
+    "macro_f1": 0.6303,
+    "high_risk_recall": 0.7377,
+    "log_loss": 0.6503
+   }
+  ],
+  "permutation_importance": {
+   "midterm": 0.189,
+   "assignments": 0.1404,
+   "quizzes": 0.0606,
+   "participation": 0.0646,
+   "projects": 0.5972
+  },
+  "class_balance": {
+   "High Risk": 0.4078,
+   "Medium Risk": 0.4614,
+   "Low Risk": 0.1308
+  },
+  "min_high_recall_target": 0.75
+ },
+ "notes": [
+  "Inputs are limited to assessments available before the final exam; the final exam is unknown at prediction time.",
+  "Attendance, study hours, stress and sleep were tested and added no predictive value in this dataset.",
+  "Gender, age, family income and parent education are intentionally excluded."
+ ]
+}

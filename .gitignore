@@ -1,0 +1,11 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Editor files
+.vscode/
+.idea/
+
+# Archive files
+*.zip
