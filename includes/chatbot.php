@@ -603,7 +603,8 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
     // 6. how the model works / accuracy
     if (chat_has($q, 'how does', 'how do you', 'how accurate', 'accuracy', 'trust', 'model work', 'how is the prediction', 'how are you predicting', 'how reliable', 'trained on', 'what data', 'prediction model', 'your model', 'the model', 'this model') || chat_word($q, 'accurate')) {
         $m = $info['metrics']['holdout'] ?? null;
-        $mn = stripos($info['algorithm'], 'logistic') !== false ? 'logistic regression' : $info['algorithm'];
+        $mn = stripos($info['algorithm'], 'random forest') !== false ? 'a random forest of ' . ($info['algorithm'] !== '' && preg_match('/\((\d+) trees\)/', $info['algorithm'], $tm) ? $tm[1] . ' decision trees' : 'decision trees')
+            : (stripos($info['algorithm'], 'logistic') !== false ? 'logistic regression' : $info['algorithm']);
         return $out("🤖 **How the prediction works:** a machine-learning model ($mn) was trained on {$info['trainedRows']} past students. It looks at five marks you already have (midterm, assignments, quizzes, participation and projects) and estimates the chances of a High, Medium or Low risk (High = ends with a D or F, Medium = C, Low = A or B).\n\n"
             . ($m ? 'On students it had never seen it was right about **' . round($m['accuracy'] * 100) . '%** of the time and caught about **' . round($m['high_risk_recall'] * 100) . '%** of the students who went on to get a D or F. It also raises some false alarms, which is why it is an early warning and not a verdict. ' : '')
             . "It cannot know your final exam, so your effort from now on can change the outcome. Your gender, age and family background are deliberately **not** used.", 'model');

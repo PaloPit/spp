@@ -35,6 +35,15 @@ return [
         'url'     => spp_env('SPP_LLM_URL', 'https://api.anthropic.com/v1/messages'),
     ],
 
+    // How predictions are made. 'local' (default) walks the exported Random Forest (ml/models/random_forest.bin) inside PHP:
+    // nothing else to run, works on XAMPP and shared hosting. 'service' asks the team's Flask service (ml/service/predict_api.py)
+    // and falls back to 'local' if the service does not answer. Both give the same predictions.
+    'ml' => [
+        'driver'          => spp_env('SPP_ML_DRIVER', 'local'),
+        'service_url'     => spp_env('SPP_ML_URL', 'http://127.0.0.1:5000'),
+        'service_timeout' => 5,
+    ],
+
     // Log users out after this many seconds without any activity.
     'session_idle_timeout' => 2 * 60 * 60,
 ];

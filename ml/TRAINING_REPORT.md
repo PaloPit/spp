@@ -1,64 +1,43 @@
 # Model training report
 
-- Trained: 2026-11-12T21:27:18+00:00 on 5000 students (scikit-learn 1.9.1)
-- Algorithm: Multinomial logistic regression + ridge score regression
-- Target: Risk class from final grade: D/F=High Risk, C=Medium Risk, A/B=Low Risk
-- Inputs: Midterm score, Assignments average, Quizzes average, Participation score, Projects score
-- Decision rule: **High Risk** if P(High) ≥ 0.44; else **Medium Risk** if P(High)+P(Medium) ≥ 0.57; else Low Risk
+Model: tuned **Random Forest** (300 trees, `max_depth=None`, `min_samples_leaf=1`, `min_samples_split=10`, `class_weight="balanced"`), trained in
+`ml/model_training.ipynb` on the Students Performance Dataset (5,000 students). The notebook also trains a Decision Tree and a KNN for comparison.
 
-## Hold-out result (1000 unseen students)
+## Setup
+- **Inputs (5):** midterm, assignments, quizzes, participation, projects. Everything known before the final exam. Names, IDs, gender, age, income, attendance and study hours are not used.
+- **Labels:** A/B = Low Risk, C = Medium Risk, D/F = High Risk (46.1% Medium, 40.8% High, 13.1% Low).
+- **Split:** 80% / 20% (4,000 / 1,000 students), stratified on the risk label, `random_state=42`.
+- **Tuning:** `GridSearchCV`, 5-fold stratified cross-validation on the training rows only, scored on macro F1.
 
-| Metric | Value |
-|---|---|
-| Accuracy | 67.6% (always guessing the majority class: 46.1%) |
-| Balanced accuracy | 63.0% |
-| Macro F1 | 0.6357 |
-| High-risk recall | 77.9% |
-| Log loss | 0.6486 |
-| Predicted final mark (MAE / R²) | ±3.74 marks / 0.642 |
-
-### Per class
-
-| Class | Recall | Precision | Students |
-|---|---|---|---|
-| High Risk | 77.9% | 73.8% | 408 |
-| Medium Risk | 64.4% | 65.0% | 461 |
-| Low Risk | 46.6% | 54.5% | 131 |
-
-### Confusion matrix (rows = actual, columns = predicted)
-
-| | High Risk | Medium Risk | Low Risk |
-|---|---|---|---|
-| High Risk | 318 | 90 | 0 |
-| Medium Risk | 113 | 297 | 51 |
-| Low Risk | 0 | 70 | 61 |
-
-## Model comparison (hold-out, plain argmax)
-
-| Model | Accuracy | Balanced acc. | Macro F1 | High recall | Log loss |
+## Results on the 1,000 unseen students
+| Model | Accuracy | Macro F1 | High recall | High precision | Low recall |
 |---|---|---|---|---|---|
-| Logistic Regression | 68.2% | 62.0% | 0.6334 | 73.8% | 0.6486 |
-| Random Forest | 65.7% | 58.8% | 0.6023 | 71.3% | 0.6749 |
-| Gradient Boosting | 66.3% | 59.6% | 0.6108 | 71.8% | 0.6793 |
+| **Random Forest (deployed)** | 0.636 | 0.614 | **0.723** | 0.728 | 0.611 |
+| Decision Tree | 0.580 | 0.560 | 0.652 | 0.706 | 0.618 |
+| KNN | 0.657 | 0.613 | 0.701 | 0.741 | 0.412 |
 
-## Do extra inputs help? (logistic regression)
+Always guessing the biggest class (Medium) scores 0.461. High recall = the share of students who really end with a D or F that the model flags High Risk; High precision = the share of High Risk flags that are right.
 
-| Inputs | Accuracy | Balanced acc. | Log loss |
+Confusion matrix of the Random Forest (rows = actual, columns = predicted):
+
+| | High | Medium | Low |
 |---|---|---|---|
-| 5 assessment scores | 68.2% | 62.0% | 0.6486 |
-| + attendance | 68.1% | 62.1% | 0.6491 |
-| + attendance, study hours, stress, sleep | 67.8% | 61.7% | 0.6503 |
+| **High** (408) | 295 | 111 | 2 |
+| **Medium** (461) | 108 | 261 | 92 |
+| **Low** (131) | 2 | 49 | 80 |
 
-## Permutation importance (log-loss increase when shuffled)
+Which assessments the forest relies on (drop in macro F1 when the mark is shuffled, test students): projects 0.196, midterm 0.065, assignments 0.056, participation 0.018, quizzes 0.016.
 
-- projects: 0.5972
-- midterm: 0.189
-- assignments: 0.1404
-- participation: 0.0646
-- quizzes: 0.0606
+## Predicted final mark
+The forest predicts a risk class, not a mark. The predicted final mark shown in the app comes from a separate ridge regression on the same five inputs and the same 4,000 training students:
+typical error (MAE) 3.7 marks, R² 0.64 on the 1,000 test students. It cannot know the final exam, which is 25% of the grade.
 
-## Notes
+## How the website runs the model
+`ml/export_forest.py` converts the trained forest to `ml/models/random_forest.bin`; PHP walks the 300 trees (233,626 nodes) itself. Checked against scikit-learn on 25,005 inputs
+(all 5,000 dataset rows, random marks, and marks placed on and just beside real split thresholds): identical risk class every time, largest probability difference 2.2e-16.
+One prediction takes about 0.5 ms in PHP. The "why this prediction" factors are not part of the forest; they weigh each mark's distance from the cohort average by how much the forest relies on that assessment.
 
-- Inputs are limited to assessments available before the final exam; the final exam is unknown at prediction time.
-- Attendance, study hours, stress and sleep were tested and added no predictive value in this dataset.
-- Gender, age, family income and parent education are intentionally excluded.
+## Caveats
+- The grade is a fixed weighted sum of the marks (projects 30%, midterm 15%, final 25%, ...), which is why projects and the midterm predict so well. Expect lower accuracy on real data.
+- The five inputs are only usable if those marks are known before the final exam; confirm this for your course timeline.
+- Read the risk level as a prompt for a conversation, not a verdict.

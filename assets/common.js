@@ -86,7 +86,7 @@ async function loadSummary() {
   if (pill) pill.textContent = shortModelName(MODEL);
   return d;
 }
-function shortModelName(m) { return /logistic/i.test(m.algorithm) ? 'Logistic Regression' : m.algorithm.split('+')[0].trim(); }
+function shortModelName(m) { return /logistic/i.test(m.algorithm) ? 'Logistic Regression' : m.algorithm.split('+')[0].replace(/\s*\(.*?\)/, '').trim(); }
 function cohortMean(key) { return (MODEL && MODEL.cohortMeans && MODEL.cohortMeans[key]) != null ? MODEL.cohortMeans[key] : 70; }
 function typicalError() { return MODEL && MODEL.metrics && MODEL.metrics.score_regression ? MODEL.metrics.score_regression.mae : null; }
 
@@ -113,7 +113,7 @@ function buildSidebar(items, countLabel) {
     <div class="nav-label" style="margin-top:1rem">Account</div>
     <a class="nav-item" href="profile.php"><span class="nav-icon">👤</span>Edit Profile</a>
     <div class="sidebar-stats">
-      <div class="stat-pill"><span>AI Model</span><span id="sb-model-name">Logistic Regression</span></div>
+      <div class="stat-pill"><span>AI Model</span><span id="sb-model-name">Random Forest</span></div>
       <div class="stat-pill"><span>${countLabel}</span><span id="sb-student-count">—</span></div>
       <div style="margin-top:0.75rem"><button class="btn btn-danger btn-w100 btn-sm" onclick="doLogout()">🚪 Logout</button></div>
     </div>`;

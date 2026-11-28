@@ -82,11 +82,11 @@ function renderModelInfo() {
       It predicts <em>${esc(MODEL.target)}</em> using ${MODEL.features.map(f => esc(f.label.toLowerCase())).join(', ')}.</p>
     <div class="metric-grid">
       ${card('🎯', 'Accuracy on unseen students', P(h.accuracy), `always guessing the biggest class: ${P(m.majority_baseline_accuracy)}`)}
-      ${card('🚨', 'Failing students caught (recall)', P(h.high_risk_recall), 'share of real High Risk students flagged')}
+      ${card('🚨', 'D/F students caught (recall)', P(h.high_risk_recall), 'share of real High Risk students flagged')}
       ${card('📐', 'Predicted final mark error', m.score_regression ? '±' + fmt(m.score_regression.mae) : '—', 'marks, typical (MAE)')}
     </div>
     <div class="rec-card"><span class="rec-icon">ℹ️</span><div><strong>Read the risk level as a prompt for a conversation, not a verdict.</strong>
-      ${hi.precision != null ? `Of the students flagged High Risk, about ${P(hi.precision)} really fail the course: the model leans towards over-warning so that few failing students are missed. ` : ''}
+      ${hi.precision != null ? `Of the students flagged High Risk, about ${P(hi.precision)} really end with a D or F, and about ${P(hi.recall)} of the students who do end with a D or F are flagged. ` : ''}
       The final exam (25% of the grade) is unknown at prediction time, which limits how accurate any early prediction can be.</div></div>
     ${(MODEL.notes || []).map(n => `<div class="rec-card"><span class="rec-icon">📝</span><div>${esc(n)}</div></div>`).join('')}`;
 }

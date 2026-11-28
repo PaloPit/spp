@@ -1,9 +1,10 @@
 {
  "name": "Early-warning risk model",
- "version": "20261112.2127",
- "algorithm": "Multinomial logistic regression + ridge score regression",
- "trained_at": "2026-11-12T21:27:18+00:00",
- "trained_on_rows": 5000,
+ "version": "20261127.1922-rf",
+ "algorithm": "Random Forest (300 trees) + ridge score regression",
+ "model_type": "forest",
+ "trained_at": "2026-11-27T07:26:12+00:00",
+ "trained_on_rows": 4000,
  "sklearn_version": "1.9.1",
  "target": "Risk class from final grade: D/F=High Risk, C=Medium Risk, A/B=Low Risk",
  "features": [
@@ -40,69 +41,50 @@
  ],
  "scaler": {
   "mean": [
-   70.701924,
-   74.95631999999999,
-   74.836214,
-   49.96372,
-   74.78305
+   70.4532025,
+   74.96846,
+   74.8910775,
+   50.2444,
+   74.75629749999999
   ],
   "scale": [
-   17.434580922357267,
-   14.402846863644701,
-   14.422405078425859,
-   28.98688572029772,
-   14.540975533900744
+   17.50533404048588,
+   14.329223676752346,
+   14.414575937709502,
+   28.90483330932735,
+   14.551658174122073
   ]
  },
- "classifier": {
+ "forest": {
+  "file": "random_forest.bin",
+  "bytes": 6779982,
+  "sha256": "4aae509f4aba5f3d769cf704288238f2d7a6d7974ca22882bcae433914e4152e",
+  "trees": 300,
+  "nodes": 233626,
+  "leaves": 116963,
   "classes": [
    "High Risk",
-   "Medium Risk",
-   "Low Risk"
-  ],
-  "coef": [
-   [
-    -0.9445341658782385,
-    -0.868141162848556,
-    -0.5390142360997484,
-    -0.5485877168139698,
-    -1.6040477145505339
-   ],
-   [
-    -0.01625899856058503,
-    0.00318527647899689,
-    0.003383828047761922,
-    -0.02361712078267205,
-    -0.09768127152592865
-   ],
-   [
-    0.9607931644388237,
-    0.8649558863695561,
-    0.5356304080519865,
-    0.5722048375966399,
-    1.7017289860764508
-   ]
-  ],
-  "intercept": [
-   0.6792504377437408,
-   1.276925718760604,
-   -1.9561761565043452
+   "Low Risk",
+   "Medium Risk"
   ]
  },
- "thresholds": {
-  "high": 0.44,
-  "medium_or_worse": 0.57
+ "driver_weights": {
+  "midterm": 0.4925,
+  "assignments": 0.5206,
+  "quizzes": 0.3486,
+  "participation": 0.3525,
+  "projects": 1.0
  },
  "regressor": {
   "coef": [
-   0.1488695213683523,
-   0.15413613858988,
-   0.10143019154104,
-   0.04818936537558152,
-   0.29788338802410536
+   0.14793770634431297,
+   0.16144757748354618,
+   0.1006620303021531,
+   0.04860832164667059,
+   0.29607905903622855
   ],
-  "intercept": 17.2982579069854,
-  "residual_sd": 4.276
+  "intercept": 16.997356223224223,
+  "residual_sd": 4.262
  },
  "grade_cutoffs": {
   "A": 90,
@@ -121,27 +103,28 @@
  "metrics": {
   "holdout_rows": 1000,
   "holdout": {
-   "accuracy": 0.676,
-   "balanced_accuracy": 0.6298,
-   "macro_f1": 0.6357,
-   "high_risk_recall": 0.7794,
-   "log_loss": 0.6486
+   "accuracy": 0.636,
+   "balanced_accuracy": 0.6333,
+   "macro_f1": 0.614,
+   "high_risk_recall": 0.723,
+   "high_risk_precision": 0.728,
+   "log_loss": 0.7098
   },
   "confusion_matrix": [
    [
-    318,
-    90,
-    0
+    295,
+    111,
+    2
    ],
    [
-    113,
-    297,
-    51
+    108,
+    261,
+    92
    ],
    [
-    0,
-    70,
-    61
+    2,
+    49,
+    80
    ]
   ],
   "confusion_labels": [
@@ -151,18 +134,18 @@
   ],
   "per_class": {
    "High Risk": {
-    "recall": 0.779,
-    "precision": 0.738,
+    "recall": 0.723,
+    "precision": 0.728,
     "support": 408
    },
    "Medium Risk": {
-    "recall": 0.644,
-    "precision": 0.65,
+    "recall": 0.566,
+    "precision": 0.62,
     "support": 461
    },
    "Low Risk": {
-    "recall": 0.466,
-    "precision": 0.545,
+    "recall": 0.611,
+    "precision": 0.46,
     "support": 131
    }
   },
@@ -173,76 +156,47 @@
   "majority_baseline_accuracy": 0.461,
   "benchmark": [
    {
-    "model": "Logistic Regression",
-    "inputs": "5 assessment scores",
-    "accuracy": 0.682,
-    "balanced_accuracy": 0.6198,
-    "macro_f1": 0.6334,
-    "high_risk_recall": 0.7377,
-    "log_loss": 0.6486
-   },
-   {
     "model": "Random Forest",
     "inputs": "5 assessment scores",
+    "accuracy": 0.636,
+    "macro_f1": 0.614,
+    "high_risk_recall": 0.723,
+    "high_risk_precision": 0.728
+   },
+   {
+    "model": "Decision Tree",
+    "inputs": "5 assessment scores",
+    "accuracy": 0.58,
+    "macro_f1": 0.56,
+    "high_risk_recall": 0.652,
+    "high_risk_precision": 0.706
+   },
+   {
+    "model": "KNN",
+    "inputs": "5 assessment scores",
     "accuracy": 0.657,
-    "balanced_accuracy": 0.588,
-    "macro_f1": 0.6023,
-    "high_risk_recall": 0.7132,
-    "log_loss": 0.6749
-   },
-   {
-    "model": "Gradient Boosting",
-    "inputs": "5 assessment scores",
-    "accuracy": 0.663,
-    "balanced_accuracy": 0.5962,
-    "macro_f1": 0.6108,
-    "high_risk_recall": 0.7181,
-    "log_loss": 0.6793
-   }
-  ],
-  "input_tests": [
-   {
-    "inputs": "5 assessment scores",
-    "accuracy": 0.682,
-    "balanced_accuracy": 0.6198,
-    "macro_f1": 0.6334,
-    "high_risk_recall": 0.7377,
-    "log_loss": 0.6486
-   },
-   {
-    "inputs": "+ attendance",
-    "accuracy": 0.681,
-    "balanced_accuracy": 0.6207,
-    "macro_f1": 0.6347,
-    "high_risk_recall": 0.7328,
-    "log_loss": 0.6491
-   },
-   {
-    "inputs": "+ attendance, study hours, stress, sleep",
-    "accuracy": 0.678,
-    "balanced_accuracy": 0.6169,
-    "macro_f1": 0.6303,
-    "high_risk_recall": 0.7377,
-    "log_loss": 0.6503
+    "macro_f1": 0.613,
+    "high_risk_recall": 0.701,
+    "high_risk_precision": 0.741
    }
   ],
   "permutation_importance": {
-   "midterm": 0.189,
-   "assignments": 0.1404,
-   "quizzes": 0.0606,
-   "participation": 0.0646,
-   "projects": 0.5972
+   "midterm": 0.0651,
+   "assignments": 0.0562,
+   "quizzes": 0.0161,
+   "participation": 0.0178,
+   "projects": 0.1955
   },
   "class_balance": {
    "High Risk": 0.4078,
    "Medium Risk": 0.4614,
    "Low Risk": 0.1308
-  },
-  "min_high_recall_target": 0.75
+  }
  },
  "notes": [
   "Inputs are limited to assessments available before the final exam; the final exam is unknown at prediction time.",
-  "Attendance, study hours, stress and sleep were tested and added no predictive value in this dataset.",
-  "Gender, age, family income and parent education are intentionally excluded."
+  "Gender, age, family income, parent education, attendance and study hours are not used.",
+  "The risk level is the class the forest votes for. The predicted final mark comes from a separate ridge regression.",
+  "The 'why this prediction' factors weigh how far each mark is from the cohort average by how much the forest relies on that assessment."
  ]
 }

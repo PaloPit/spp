@@ -420,7 +420,7 @@ function rec_build(array $ids, bool $withNotes, ?int $lecturerId = null): array
         ];
         $final = $r['final_score'] !== null ? (float) $r['final_score'] : null;
         $actualTotal = $final !== null ? $model->actualTotal($scores, $final) : null;
-        $pred = $model->predict($scores);   // for the "why" drivers; stored probabilities below are what was recorded
+        $pred = $r['risk_level'] === null ? $model->predict($scores) : null;   // only needed when nothing was recorded yet
         $records[$id]['courses'][] = [
             'enrollmentId' => (int) $r['enr_id'], 'code' => $r['course_code'], 'name' => $r['course_name'],
             'lecturer' => $r['lecturer_name'], 'semester' => $r['semester'],
@@ -433,7 +433,7 @@ function rec_build(array $ids, bool $withNotes, ?int $lecturerId = null): array
                 : $pred['probs'],
             'predictedTotal' => $r['predicted_total'] !== null ? (float) $r['predicted_total'] : $pred['predictedTotal'],
             'predictedGrade' => $r['predicted_grade'] ?? $pred['predictedGrade'],
-            'drivers' => $pred['drivers'],
+            'drivers' => $model->drivers($scores),   // cheap: no model run
         ];
     }
 

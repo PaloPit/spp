@@ -36,13 +36,21 @@ No Python is needed to *run* the system; the trained model is a JSON file that P
 | `chat_messages` | Each student's conversation with the AI Academic Assistant (private to that student) |
 
 ## Machine learning (`ml/`)
-- `python ml/train_model.py --csv ml/data/Students_Performance_Dataset.csv` retrains (needs `pip install -r ml/requirements.txt`)
-  and writes `ml/models/risk_model.json` + `ml/TRAINING_REPORT.md`.
-- The new model is registered automatically on the next page load; run `php tools/rescore.php` (or the **Re-score** button) to update stored predictions.
-- Target (same mapping as the team's workshop notebook): High Risk = final grade D or F, Medium = C, Low = A/B. The older mapping (F / D / A-B-C) is still available: `python ml/train_model.py --csv ... --labels original`. Inputs: the five assessment scores known **before** the final exam.
-  Total_Score / Final_Score / Grade are never inputs (that would be label leakage).
-- Result on 1,000 unseen students: accuracy 67.6% (always guessing the majority class: 46.1%), 78% of D/F students flagged High Risk, ~74% of High Risk flags are correct.
-  See `ml/TRAINING_REPORT.md` for the confusion matrix, model comparison and feature importance.
+The model is the team's **tuned Random Forest** (300 trees), trained in `ml/model_training.ipynb`. Its inputs are the five assessment marks known **before** the final exam
+(midterm, assignments, quizzes, participation, projects). The labels are the notebook's: High Risk = final grade D or F, Medium = C, Low = A/B.
+Total_Score / Final_Score / Grade are never inputs (that would be label leakage).
+
+- **How the website runs it:** PHP cannot open the notebook's `.joblib` file, so `python ml/export_forest.py --rf <outputs/random_forest_tuned.joblib>` converts the forest to plain numbers
+  (`ml/models/random_forest.bin`, 6.8 MB) plus `ml/models/risk_model.json` (metrics and a ridge regression for the predicted final mark). PHP walks the trees itself (`includes/ml.php`):
+  no Python, no extra server, works on XAMPP and on shared hosting such as InfinityFree. Both files are already included. The PHP result is identical to scikit-learn's
+  (checked on 25,005 inputs: same risk class every time, probabilities equal to 2e-16).
+- **Optional: use the team's Flask service instead** (`ml/service/predict_api.py`): set `'ml' => ['driver' => 'service']` in `config.php` (or the `SPP_ML_DRIVER` / `SPP_ML_URL` environment variables).
+  If the service does not answer, the app falls back to the built-in forest. Needs a host that can run Python, so not InfinityFree.
+- **After retraining:** run the notebook, run `export_forest.py`, upload the two files in `ml/models/`. The new model is registered on the next page load; run `php tools/rescore.php` (or press **Re-score**) to update stored predictions.
+  Upload `random_forest.bin` in **binary** mode; the site refuses a damaged copy and says so.
+- **Results on 1,000 unseen students:** accuracy 63.6% (always guessing the biggest class: 46.1%), 72% of D/F students flagged High Risk, 73% of High Risk flags are correct.
+  See `ml/TRAINING_REPORT.md` for the confusion matrix and the three-model comparison.
+- `ml/archive/` keeps the earlier logistic-regression model (it still loads) and its training script.
 
 ## AI Academic Assistant (students only)
 The 🤖 button on `student.php` opens the chat. It runs **on your server** (`includes/chatbot.php`, served by `api/chat.php`): rule-based intent matching over the logged-in student's own record and the trained model. No external AI service is called and no data leaves the server.
@@ -56,3 +64,4 @@ History is saved in `chat_messages`, so it survives reloads. The 🗑 button del
 ## Pages
 `index.php` login/sign-up · `lecturer.php` overview, my courses, add marks, CSV import/export, what-if diagnostic · `advisor.php` advisees + notes ·
 `student.php` own report, enroll course + chat assistant · `profile.php` edit profile / password · `api/*.php` JSON endpoints · `tools/*.php` command-line helpers.
+
