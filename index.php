@@ -44,7 +44,7 @@ function inv(array $errors, string $field): string
     <div class="auth-logo">
       <span class="logo-icon">🎓</span>
       <h1>Student Performance Prediction</h1>
-      <p>Intelligent ACADEMIC Analytics &amp; Early Warning System</p>
+      <p>Intelligent Academic Analytics &amp; Early Warning System</p>
     </div>
     <div class="toggle-row">
       <button type="button" class="toggle-btn <?= $mode === 'login' ? 'active' : '' ?>" id="btn-show-login" data-mode="login">🔐 Login</button>
