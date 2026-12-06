@@ -3,9 +3,8 @@
  * Runs the trained early-warning model (ml/models/risk_model.json).
  *
  * Current model: the team's tuned Random Forest (ml/model_training.ipynb), converted by ml/export_forest.py into
- * ml/models/random_forest.bin. The 300 trees are plain numbers that this class walks itself, so no Python is needed on
- * the web server. Optionally the same forest can be served by the team's Flask service (ml/service/predict_api.py):
- * set 'ml' => ['driver' => 'service'] in config.php.
+ * ml/models/random_forest.bin. The 300 trees are plain numbers that this class walks directly on the web server,
+ * so no Python runtime is needed online.
  *
  * The predicted final mark comes from a ridge regression stored in the same JSON file.
  * Older logistic-regression files (ml/archive/) still load.
@@ -198,22 +197,15 @@ final class RiskModel
     private function forestPredict(array $x): array
     {
         $names = $this->m['forest']['classes'];            // the forest's own class order, e.g. High, Low, Medium
-        $cfg = $GLOBALS['SPP_CONFIG']['ml'] ?? [];
-        $byClass = $label = null;
-        if (($cfg['driver'] ?? 'local') === 'service') {
-            [$byClass, $label] = $this->serviceProbs($x, (string) ($cfg['service_url'] ?? 'http://127.0.0.1:5000'), (int) ($cfg['service_timeout'] ?? 5));
-        }
-        if ($byClass === null) {
-            $byClass = $this->localForestProbs($x, count($names));
-            // argmax over the forest's class order; the first of equal classes wins, exactly like numpy.argmax
-            $best = 0;
-            foreach ($byClass as $i => $p) {
-                if ($p > $byClass[$best]) {
-                    $best = $i;
-                }
+        $byClass = $this->forestProbs($x, count($names));
+        // argmax over the forest's class order; the first of equal classes wins, exactly like numpy.argmax
+        $best = 0;
+        foreach ($byClass as $i => $p) {
+            if ($p > $byClass[$best]) {
+                $best = $i;
             }
-            $label = $names[$best];
         }
+        $label = $names[$best];
         $probs = [];
         foreach (self::RISKS as $risk) {
             $probs[] = (float) $byClass[array_search($risk, $names, true)];
@@ -222,7 +214,7 @@ final class RiskModel
     }
 
     /** Average the class probabilities of every tree. @return float[] indexed like forest.classes */
-    private function localForestProbs(array $x, int $nClasses): array
+    private function forestProbs(array $x, int $nClasses): array
     {
         $F = self::loadForest($this->m['forest']);
         $bin = $F['bin'];
@@ -249,43 +241,6 @@ final class RiskModel
         }
         $trees = count($F['roots']);
         return array_map(fn($v) => $v / $trees, $sum);
-    }
-
-    /**
-     * Ask the team's Flask service (ml/service/predict_api.py).
-     * @return array{0:?float[],1:?string} [probabilities in forest class order, risk label]; [null, null] = unreachable, so the caller uses the local forest
-     */
-    private function serviceProbs(array $x, string $url, int $timeout): array
-    {
-        if (!function_exists('curl_init')) {
-            return [null, null];
-        }
-        $payload = [];
-        foreach (['midterm_score', 'assignment_avg', 'quiz_avg', 'participation_score', 'projects_score'] as $i => $name) {
-            $payload[$name] = $x[$i];
-        }
-        $ch = curl_init(rtrim($url, '/') . '/predict');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => max(1, $timeout),
-        ]);
-        $body = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        $d = $body === false ? null : json_decode((string) $body, true);
-        if ($status !== 200 || !is_array($d) || !isset($d['probabilities'], $d['risk'])) {
-            error_log('[SPP] Prediction service unavailable, using the built-in forest.');
-            return [null, null];
-        }
-        $out = [];
-        foreach ($this->m['forest']['classes'] as $i => $risk) {
-            $key = explode(' ', $risk)[0];                  // "High Risk" -> "High"
-            if (!isset($d['probabilities'][$key])) {
-                return [null, null];
-            }
-            $out[$i] = (float) $d['probabilities'][$key];
-        }
-        return [$out, $d['risk'] . ' Risk'];
     }
 
     /** Read ml/models/random_forest.bin once per request and check it is intact. */

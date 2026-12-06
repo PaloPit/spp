@@ -1,8 +1,7 @@
 <?php
 /**
- * Brings an older database up to the current schema. Used by tools/upgrade_db.php and run automatically
- * (once per login session) by db(), so a database that was created by an earlier version of this project keeps working
- * after the files are replaced, even if nobody ran the upgrade by hand.
+ * Brings an older database up to the current schema. Run automatically (once per login session) by db(),
+ * so a database created by an earlier version of this project keeps working after files are updated.
  *
  *   1. courses.lecturer_id -> course_lecturers, then drops the old column.
  *   2. Splits any course row that had several lecturers into one row per lecturer (a class = one subject with one lecturer).

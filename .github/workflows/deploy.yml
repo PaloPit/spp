@@ -27,9 +27,7 @@ jobs:
             **/.github/**
             config.php
             database/**
-            tools/**
             ml/data/**
-            ml/service/**
             ml/archive/**
             ml/*.py
             ml/*.ipynb
