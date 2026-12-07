@@ -74,7 +74,38 @@ function chat_normalise(string $msg): string
 {
     $msg = mb_strtolower(trim($msg));
     $msg = str_replace(['’', '‘'], "'", $msg);
-    return preg_replace('/\s+/u', ' ', $msg) ?? $msg;
+    $msg = preg_replace('/\s+/u', ' ', $msg) ?? $msg;
+
+    // Common student shorthand and small spelling mistakes. These conservative
+    // replacements improve intent matching without changing factual answers.
+    $aliases = [
+        '/\bpls\b|\bplz\b/u' => 'please',
+        '/\bthx\b|\bty\b/u' => 'thanks',
+        '/\bim\b/u' => "i'm",
+        '/\bcant\b/u' => 'cannot',
+        '/\bwhats\b/u' => "what's",
+        '/\battendence\b|\battandance\b/u' => 'attendance',
+        '/\bassignement\b/u' => 'assignment',
+        '/\bquizes\b|\bquizz\b/u' => 'quiz',
+        '/\bpredition\b|\bprediciton\b/u' => 'prediction',
+        '/\blecturar\b|\blecutrer\b/u' => 'lecturer',
+        '/\badvicer\b/u' => 'advisor',
+    ];
+    foreach ($aliases as $pattern => $replacement) {
+        $msg = preg_replace($pattern, $replacement, $msg) ?? $msg;
+    }
+    return $msg;
+}
+
+/** Pick a safe conversational variant without changing factual content. */
+function chat_variant(array $options): string
+{
+    if (!$options) return '';
+    try {
+        return (string) $options[random_int(0, count($options) - 1)];
+    } catch (Throwable) {
+        return (string) $options[array_rand($options)];
+    }
 }
 
 function chat_worst(array $rec): ?array
@@ -462,6 +493,32 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
             $r .= "\nAnd the numbers aren't a verdict: the final exam is still ahead, and I can help you make a small plan. Just ask *\"How can I improve?\"*";
         }
         return $out($r, 'support', $pinned ? $co : null);
+    }
+
+    // Handle common multi-part questions before the single-intent branches.
+    // This keeps a question such as "what is my risk and how do I improve?"
+    // from returning only the first half of the answer.
+    $asksRisk = chat_word($q, 'risk', 'prediction', 'danger')
+        || chat_has($q, 'how am i doing', 'my performance', 'am i okay', 'am i ok');
+    $asksPlan = chat_word($q, 'improve', 'better', 'advice', 'recommendation', 'plan', 'boost')
+        || chat_has($q, 'how can i', 'what should i', 'what can i do');
+    if ($hasData && $asksRisk && $asksPlan) {
+        $p = $rec['probs'];
+        $w = chat_worst($rec);
+        $r = CHAT_RISK_ICON[$rec['risk']] . " Your overall predicted risk is **{$rec['risk']}** (mainly driven by "
+            . ($w ? chat_label($w) : 'your recorded courses') . ").\n\n"
+            . 'â€¢ High Risk: **' . chat_pct($p['High Risk']) . "**\n"
+            . 'â€¢ Medium Risk: **' . chat_pct($p['Medium Risk']) . "**\n"
+            . 'â€¢ Low Risk: **' . chat_pct($p['Low Risk']) . "**\n\n"
+            . chat_variant([
+                'Here is a practical next step:',
+                'To act on that result, start with this plan:',
+                'The most useful response is to pair the prediction with an action plan:',
+            ]) . "\n";
+        foreach (array_slice(chat_recs($co, $rec), 0, 3) as $i => [$ic, $title, $description]) {
+            $r .= ($i + 1) . ". $ic **$title:** $description\n";
+        }
+        return $out($r . "\n" . chat_estimate_note(), 'risk_improve', $w);
     }
 
     // 5. what-if: "what if I score 80 in projects?"
