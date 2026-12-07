@@ -1,6 +1,6 @@
 <?php
 /**
- * Student records, course marks, predictions and notes (MySQL) - used by api/*.php and tools/*.php.
+ * Student records, course marks, predictions and notes (MySQL) - used by api/*.php.
  */
 declare(strict_types=1);
 
@@ -148,7 +148,7 @@ function rec_set_marks(array $user, int $enrollmentId, array $c): string
     return $enr['matric_no'];
 }
 
-/** The write itself, without the "does this lecturer teach it" check (also used by tools/import_dataset.php). */
+/** The write itself, without the "does this lecturer teach it" check. */
 function rec_write_marks(?int $updatedBy, array $enr, array $c): void
 {
     $pdo = db();

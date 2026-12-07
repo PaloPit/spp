@@ -1,9 +1,9 @@
 <?php
 /**
- * Database settings for InfinityFree Cloud Hosting.
+ * Database and application settings for InfinityFree Cloud Hosting.
  *
  * Enter your MySQL credentials from your InfinityFree Control Panel (MySQL Databases).
- * Note: On InfinityFree, the host is never 'localhost' (e.g. 'sql123.infinityfree.com').
+ * Note: On InfinityFree, use the MySQL hostname shown in your Control Panel (e.g. 'sql105.infinityfree.com').
  */
 function spp_env(string $key, string $default): string
 {
@@ -33,15 +33,6 @@ return [
         'api_key' => spp_env('SPP_LLM_API_KEY', ''),
         'model'   => spp_env('SPP_LLM_MODEL', 'claude-haiku-5-5'),
         'url'     => spp_env('SPP_LLM_URL', 'https://api.anthropic.com/v1/messages'),
-    ],
-
-    // How predictions are made. 'local' (default) walks the exported Random Forest (ml/models/random_forest.bin) inside PHP:
-    // nothing else to run, works on XAMPP and shared hosting. 'service' asks the team's Flask service (ml/service/predict_api.py)
-    // and falls back to 'local' if the service does not answer. Both give the same predictions.
-    'ml' => [
-        'driver'          => spp_env('SPP_ML_DRIVER', 'local'),
-        'service_url'     => spp_env('SPP_ML_URL', 'http://127.0.0.1:5000'),
-        'service_timeout' => 5,
     ],
 
     // Log users out after this many seconds without any activity.

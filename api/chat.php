@@ -1,6 +1,4 @@
 <?php
-file_put_contents(__DIR__ . '/../debug_chat.log', "chat.php reached at " . date('Y-m-d H:i:s') . " by " . ($_SERVER['REQUEST_METHOD'] ?? 'unknown') . "\n", FILE_APPEND);
-
 /**
  * AI Academic Assistant endpoint (students only).
  *   GET                      -> {ok, messages:[{id, sender, content, at}]}  the student's own history (last 60)

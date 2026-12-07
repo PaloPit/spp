@@ -27,18 +27,15 @@ const SPP_DUMMY_HASH = '$2y$10$MMPJGFA2V8w.6r2G92kyIOqV91DNR343AKCixC9ILvoljFRZY
 $SPP_CONFIG = require __DIR__ . '/../config.php';
 
 // ---------------------------------------------------------------- session
-if (PHP_SAPI === 'cli') {            // tools/*.php: no browser session
-    $_SESSION = [];
-    $SPP_CLI = true;
-    return;
-}
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 session_name('spp_session');
 session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
-    'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'secure'   => $isHttps,
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
@@ -110,7 +107,7 @@ function db(): PDO
         echo '<!doctype html><meta charset="utf-8"><title>Database error</title>'
            . '<body style="font-family:sans-serif;max-width:520px;margin:4rem auto;padding:0 1rem">'
            . '<h2>Can\'t reach the database</h2>'
-           . '<p>Check that MySQL is running, that <code>database/schema.sql</code> has been imported, '
+           . '<p>Check that your MySQL database is active, that <code>database/student_performance.sql</code> has been imported, '
            . 'and that the settings in <code>config.php</code> are correct.</p></body>';
         exit;
     }
@@ -121,7 +118,7 @@ function db(): PDO
             spp_upgrade_db($pdo);
             $_SESSION['schema_v2_ok'] = true;
         } catch (Throwable $ex) {
-            error_log('[SPP] automatic database upgrade failed: ' . $ex->getMessage() . ' - run: php tools/upgrade_db.php');
+            error_log('[SPP] automatic database upgrade failed: ' . $ex->getMessage());
         }
     }
     return $pdo;

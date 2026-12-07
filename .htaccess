@@ -1,6 +1,23 @@
 # SPP .htaccess for InfinityFree
 DirectoryIndex index.php index.html
 
+# Block direct web access to configuration and documentation files
+<FilesMatch "^(config\.php|README\.md|\.gitignore)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
 # Prevent Apache from hijacking HTTP error codes into external 302 redirects
 # This is crucial so fetch() gets real JSON responses instead of CORS errors
 ErrorDocument 400 default
