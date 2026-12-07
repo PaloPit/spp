@@ -850,7 +850,14 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
         return $out("Goodbye $name! 👋", 'bye');
     }
 
-    // Unrelated / out-of-domain questions: strictly decline and prompt for a new valid question
+    // Optional general-knowledge fallback. All student-specific intents have
+    // already returned above, so only the question text is sent to the LLM.
+    // If no key is configured or the service fails, keep the safe local reply.
+    if ($llm = chat_llm_answer($message)) {
+        return $out('🤖 ' . $llm, 'llm');
+    }
+
+    // Unrelated / out-of-domain questions: decline and prompt for a new valid question
     return $out("⚠️ **I cannot answer that question as it is not related to this system.**\n\n"
         . "I am your **AI Academic Assistant**, and I can only help with questions related to your courses, marks, and academic performance:\n"
         . "• Your **problematic course** and **risk level**\n"
