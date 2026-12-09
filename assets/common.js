@@ -186,10 +186,15 @@ function renderRadar(canvasId, scores) {
 function renderConfBars(probs) {
   const order = ['High Risk', 'Medium Risk', 'Low Risk'];
   const barCls = { 'High Risk': 'bar-high', 'Medium Risk': 'bar-med', 'Low Risk': 'bar-low' };
+  const labels = {
+    'High Risk': 'May finish with D/F',
+    'Medium Risk': 'May finish with C',
+    'Low Risk': 'May finish with A/B'
+  };
   return order.map(k => {
     const pv = probs && probs[k] != null ? (probs[k] * 100).toFixed(1) : '0.0';
-    return `<div class="conf-row"><span class="conf-label">${k}</span><div class="conf-bar-wrap"><div class="conf-bar ${barCls[k]}" style="width:${pv}%"></div></div><span class="conf-pct">${pv}%</span></div>`;
-  }).join('');
+    return `<div class="conf-row"><span class="conf-label">${labels[k]}</span><div class="conf-bar-wrap"><div class="conf-bar ${barCls[k]}" style="width:${pv}%"></div></div><span class="conf-pct">${pv}%</span></div>`;
+  }).join('') + `<div class="confidence-note">These are model estimates based on the marks entered so far — not guaranteed results. The largest percentage is the model's current best estimate.</div>`;
 }
 
 // ============================================================

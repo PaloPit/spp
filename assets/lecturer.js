@@ -255,7 +255,7 @@ const previewAdd = debounce(async () => {
     const d = await api('predict.php', { body: { scores: readSliders('add-s') } });
     if (seq !== addSeq) return;
     const p = d.prediction;
-    riskBanner($('add-banner'), 'Predicted: ' + p.risk.toUpperCase(), p.risk);
+    riskBanner($('add-banner'), 'Current outlook: ' + ({'High Risk':'Needs urgent support','Medium Risk':'Watch closely','Low Risk':'On track'}[p.risk] || p.risk), p.risk);
     $('add-conf').innerHTML = renderConfBars(p.probs);
     $('add-pred').innerHTML = predictionSummary({ predictedTotal: p.predictedTotal, predictedGrade: p.predictedGrade, final: null });
   } catch (e) { $('add-conf').innerHTML = `<div class="alert alert-error">⚠️ ${esc(e.message)}</div>`; }
@@ -494,7 +494,7 @@ async function runDiagnostic() {
   const base = DIAG.co;
   // what the card helpers expect: the course, but with the simulated marks and prediction
   const sim = { ...base, scores, risk: p.risk, probs: p.probs, predictedTotal: p.predictedTotal, predictedGrade: p.predictedGrade, drivers: p.drivers };
-  riskBanner($('diag-banner'), `${DIAG.rec.name}: Predicted ${p.risk.toUpperCase()}`, p.risk);
+  riskBanner($('diag-banner'), `${DIAG.rec.name}: ${({'High Risk':'Needs urgent support','Medium Risk':'Watch closely','Low Risk':'On track'}[p.risk] || p.risk)}`, p.risk);
   $('diag-conf').innerHTML = renderConfBars(p.probs);
   $('diag-pred').innerHTML = predictionSummary(sim);
   $('diag-drivers').innerHTML = driversHtml(sim);

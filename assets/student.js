@@ -73,7 +73,7 @@ function renderStudentView() {
   $('stu-content').classList.remove('hidden');
   const wb = wellbeingNotes(REC);
   $('stu-wellbeing').innerHTML = wb.length ? `<div class="alert alert-info">💬 ${wb.map(esc).join(' · ')}. Student services and your advisor can help.</div>` : '';
-  riskBanner($('stu-banner'), 'Your Predicted Risk Level: ' + REC.risk.toUpperCase(), REC.risk);
+  riskBanner($('stu-banner'), 'Current outlook: ' + ({'High Risk':'Needs urgent support','Medium Risk':'Watch closely','Low Risk':'On track'}[REC.risk] || REC.risk), REC.risk);
   $('stu-subjects-table-wrap').innerHTML = courseTable(REC, {
     action: co => `<button class="btn btn-ghost btn-sm" data-course="${esc(courseLabel(co))}" onclick="askAiAboutCourse(this.dataset.course)" title="Ask AI about this course">💬 Ask AI</button>`
   });

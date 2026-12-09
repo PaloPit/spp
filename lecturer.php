@@ -162,7 +162,7 @@ $user = require_role('lecturer');
         <div>
           <div class="card">
             <div class="card-title">🔮 Live Prediction</div>
-            <div id="add-banner" class="risk-banner low">🟢 LOW RISK</div>
+            <div id="add-banner" class="risk-banner low">🟢 Current outlook: On track</div>
             <div id="add-conf"></div>
             <div id="add-pred" class="mt-4"></div>
           </div>
@@ -240,9 +240,9 @@ $user = require_role('lecturer');
             </div>
           </div>
           <div>
-            <div id="diag-banner" class="risk-banner low">🟢 LOW RISK</div>
+            <div id="diag-banner" class="risk-banner low">🟢 Current outlook: On track</div>
             <div class="card">
-              <div class="card-title">🤖 AI Confidence</div>
+              <div class="card-title">🤖 Likely Grade Outcome</div>
               <div id="diag-conf"></div>
               <div id="diag-pred" class="mt-4"></div>
             </div>

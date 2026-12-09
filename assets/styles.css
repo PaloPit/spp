@@ -1562,7 +1562,7 @@ input[type="range"] {
 
 .conf-label {
   font-size: 0.8rem;
-  min-width: 100px;
+  min-width: 145px;
   color: var(--text2);
   font-weight: 600;
 }
@@ -1598,6 +1598,21 @@ input[type="range"] {
   font-weight: 700;
   min-width: 42px;
   text-align: right;
+}
+
+.confidence-note {
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.55rem;
+  background: var(--bg3);
+  color: var(--text3);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .conf-label { min-width: 128px; font-size: 0.74rem; }
+  .conf-row { gap: 0.5rem; }
 }
 
 .badge {

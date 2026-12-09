@@ -35,7 +35,7 @@ $user = require_role('student');
         </div>
       </div>
       <div id="stu-content">
-        <div id="stu-banner" class="risk-banner low">🟢 LOW RISK</div>
+        <div id="stu-banner" class="risk-banner low">🟢 Current outlook: On track</div>
         <div id="stu-wellbeing"></div>
         <div id="stu-course-wrap" class="card hidden" style="padding:0.9rem 1.25rem">
           <label for="stu-course-select">Show details for course</label>
@@ -62,7 +62,7 @@ $user = require_role('student');
           <div id="stu-subjects-table-wrap" style="overflow-x:auto"></div>
         </div>
         <div class="card">
-          <div class="card-title">🤖 AI Prediction Confidence</div>
+          <div class="card-title">🤖 Likely Grade Outcome</div>
           <div id="stu-conf"></div>
         </div>
         <div class="card">

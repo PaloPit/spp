@@ -80,7 +80,7 @@ $user = require_role('advisor');
       </div>
 
       <div id="detail-content">
-        <div id="detail-banner" class="risk-banner low">🟢 LOW RISK</div>
+        <div id="detail-banner" class="risk-banner low">🟢 Current outlook: On track</div>
         <div class="card mb-4">
           <label>Course</label>
           <select id="detail-course" onchange="renderDetailCourse()" style="margin-bottom:0"></select>
@@ -104,7 +104,7 @@ $user = require_role('advisor');
 
         <div class="grid-2">
           <div class="card">
-            <div class="card-title">🤖 AI Prediction Confidence</div>
+            <div class="card-title">🤖 Likely Grade Outcome</div>
             <div id="detail-conf"></div>
             <div id="detail-pred" style="margin-top:0.75rem"></div>
           </div>

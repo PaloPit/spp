@@ -112,7 +112,7 @@ function renderDetail() {
   sel.value = rs.some(r => r.matric === cur) ? cur : rs[0].matric;
 
   const r = findRec(sel.value);
-  riskBanner($('detail-banner'), `${r.name}: ${(r.risk || 'No data').toUpperCase()}`, r.risk);
+  riskBanner($('detail-banner'), `${r.name}: ${({'High Risk':'Needs urgent support','Medium Risk':'Watch closely','Low Risk':'On track'}[r.risk] || r.risk || 'No data')}`, r.risk);
   const cs = $('detail-course');
   const w = worstCourse(r);
   cs.innerHTML = r.courses.map(c => `<option value="${c.enrollmentId}">${esc(c.code)} – ${esc(c.name)} (${c.risk})</option>`).join('') || '<option value="">No courses</option>';
