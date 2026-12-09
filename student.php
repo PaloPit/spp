@@ -154,6 +154,7 @@ $user = require_role('student');
     <span class="suggestion-chip" onclick="sendSuggestion(this)">📚 Tips for each subject</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">📊 My risk level?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">🎯 Predicted final mark?</span>
+    <span class="suggestion-chip" onclick="sendSuggestion(this)">🧮 What do I need on the final to pass?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">🔎 Why this prediction?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">💡 How can I improve?</span>
   </div>

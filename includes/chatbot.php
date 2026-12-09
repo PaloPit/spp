@@ -176,6 +176,14 @@ function chat_estimate_note(): string
         . ($mae !== null ? ", so the predicted mark is typically off by about ±" . chat_fmt((float) $mae) . ' marks' : '') . '.';
 }
 
+/** Return the minimum final-exam mark needed for a target total, using the active model weights. */
+function chat_required_final(array $co, RiskModel $model, float $target): array
+{
+    $coursework = $model->actualTotal($co['scores'], 0.0);
+    $needed = round(($target - $coursework) / 0.25, 1);
+    return ['coursework' => $coursework, 'needed' => $needed, 'maximum' => round($coursework + 25, 1)];
+}
+
 function chat_score_line(array $co, string $k, array $cohort): string
 {
     $v = $co['scores'][$k];
@@ -521,7 +529,37 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
         return $out($r . "\n" . chat_estimate_note(), 'risk_improve', $w);
     }
 
-    // 5. what-if: "what if I score 80 in projects?"
+    // 5. required final mark: "what do I need in the final to pass/get a B?"
+    // This is deliberately calculated from the same weights used by the model,
+    // rather than from the model's predicted mark.
+    if (chat_has($q, 'final exam', 'final assessment', 'on the final', 'in the final')
+        && chat_has($q, 'need', 'required', 'to pass', 'pass', 'get a', 'achieve', 'reach', 'target')) {
+        if (!$hasData || !$co) {
+            return $out($noData, 'required_final');
+        }
+        $target = 60.0; // D is the minimum passing cutoff in this system.
+        $targetLabel = 'pass (60)';
+        if (preg_match('/\b(?:get|achieve|reach|target|grade)\s+(?:an?\s+)?([abcdf])\b/u', $q, $m)) {
+            $grade = strtoupper($m[1]);
+            $cutoffs = ['A' => 90.0, 'B' => 80.0, 'C' => 70.0, 'D' => 60.0, 'F' => 0.0];
+            $target = $cutoffs[$grade];
+            $targetLabel = "grade $grade ($target)";
+        }
+        $need = chat_required_final($co, $model, $target);
+        if ($need['needed'] <= 0) {
+            $answer = "You have already secured enough coursework for **$targetLabel** in " . chat_label($co) . ". "
+                . "Your recorded coursework contributes **{$need['coursework']} / 75** marks before the final exam.";
+        } elseif ($need['needed'] > 100) {
+            $answer = "Even a 100% final would give you about **{$need['maximum']} / 100** in " . chat_label($co) . ", so **$targetLabel** is no longer mathematically reachable from the recorded marks. "
+                . "Please speak with your lecturer or advisor about your options.";
+        } else {
+            $answer = "For **$targetLabel** in " . chat_label($co) . ", you need about **{$need['needed']}%** in the final exam. "
+                . "Your recorded coursework contributes **{$need['coursework']} / 75** marks, and the final is worth 25%.";
+        }
+        return $out("🎯 **Final-exam target**\n\n$answer\n\nThis is a calculation, not a guarantee: check the official grading rules and aim a little higher for a safety margin.", 'required_final', $co);
+    }
+
+    // 5a. what-if: "what if I score 80 in projects?"
     if (chat_has($q, 'what if', 'if i ', 'suppose', 'what would happen', 'what happens if', 'how much do i need', 'how many marks')) {
         $scores = null;
         $set = [];
