@@ -14,8 +14,8 @@ $errors  = $flash['errors'] ?? [];
 $success = $flash['success'] ?? '';
 
 $placeholders = [
-    'lecturer' => ['id' => 'e.g. lecturer1', 'name' => 'e.g. Dr. Ahmad'],
-    'advisor'  => ['id' => 'e.g. advisor1',  'name' => 'e.g. Dr. Hassan Omar'],
+    'lecturer' => ['id' => 'e.g. ST0001', 'name' => 'e.g. Dr. Ahmad'],
+    'advisor'  => ['id' => 'e.g. AD0001',  'name' => 'e.g. Dr. Hassan Omar'],
     'student'  => ['id' => 'e.g. '.SPP_STUDENT_ID_EXAMPLE, 'name' => 'e.g. Ali bin Abu'],
 ];
 $ph = $placeholders[$role];
