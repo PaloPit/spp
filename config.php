@@ -30,6 +30,8 @@ return [
     // Off while the key is empty. Only the question text is sent (never marks, names or IDs). Needs the PHP curl extension.
     //   Set the key here or in the SPP_LLM_API_KEY environment variable. Uses the Anthropic Messages API format.
     'chatbot_llm' => [
+        // Supported providers: anthropic (default) or openai-compatible.
+        'provider' => spp_env('SPP_LLM_PROVIDER', 'anthropic'),
         'api_key' => spp_env('SPP_LLM_API_KEY', ''),
         'model'   => spp_env('SPP_LLM_MODEL', 'claude-haiku-5-5'),
         'url'     => spp_env('SPP_LLM_URL', 'https://api.anthropic.com/v1/messages'),

@@ -178,20 +178,37 @@ function chat_llm_answer(string $question): ?string
     if (empty($cfg['api_key']) || !function_exists('curl_init')) {
         return null;
     }
+    $provider = strtolower((string) ($cfg['provider'] ?? 'anthropic'));
     $system = 'You are the AI Academic Assistant inside a university student-performance system in Malaysia. Answer general questions '
-        . 'about studying, university life, careers, and the computing topics students learn, clearly and briefly (under 160 words, plain text, '
+        . 'about studying, university life, careers, computing, mathematics, science, writing, and everyday knowledge, clearly and briefly (under 180 words, plain text, '
         . 'light use of **bold** only). You cannot see any student data in this mode: never claim to know the student\'s marks, risk level or '
         . 'personal details, and if asked about them, say to use the specific questions (e.g. "What is my risk level?"). Do not give medical, '
         . 'legal or financial advice beyond general pointers and suggest a professional. Refuse anything harmful. If the student seems in distress, '
         . 'be kind and point them to their advisor, campus counselling, Befrienders KL 03-7627 2929 or 999 in an emergency.';
     $ch = curl_init((string) $cfg['url']);
+    $payload = $provider === 'openai-compatible'
+        ? [
+            'model' => (string) ($cfg['model'] ?? 'gpt-4o-mini'),
+            'messages' => [
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => mb_substr($question, 0, 500)],
+            ],
+            'temperature' => 0.3,
+            'max_tokens' => 450,
+        ]
+        : [
+            'model' => (string) ($cfg['model'] ?? 'claude-haiku-5-5'),
+            'max_tokens' => 450,
+            'system' => $system,
+            'messages' => [['role' => 'user', 'content' => mb_substr($question, 0, 500)]],
+        ];
+    $headers = $provider === 'openai-compatible'
+        ? ['content-type: application/json', 'Authorization: Bearer ' . $cfg['api_key']]
+        : ['content-type: application/json', 'x-api-key: ' . $cfg['api_key'], 'anthropic-version: 2023-06-01'];
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $cfg['api_key'], 'anthropic-version: 2023-06-01'],
-        CURLOPT_POSTFIELDS => json_encode([
-            'model' => (string) ($cfg['model'] ?? 'claude-haiku-5-5'), 'max_tokens' => 450, 'system' => $system,
-            'messages' => [['role' => 'user', 'content' => mb_substr($question, 0, 500)]],
-        ], JSON_UNESCAPED_UNICODE),
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
     ]);
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -202,9 +219,13 @@ function chat_llm_answer(string $question): ?string
     }
     $data = json_decode((string) $raw, true);
     $text = '';
-    foreach ((array) ($data['content'] ?? []) as $block) {
-        if (($block['type'] ?? '') === 'text') {
-            $text .= $block['text'];
+    if ($provider === 'openai-compatible') {
+        $text = (string) ($data['choices'][0]['message']['content'] ?? '');
+    } else {
+        foreach ((array) ($data['content'] ?? []) as $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $text .= $block['text'];
+            }
         }
     }
     $text = trim($text);
