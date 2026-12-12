@@ -13,11 +13,11 @@ function spp_env(string $key, string $default): string
 
 return [
     'db' => [
-        'host' => spp_env('SPP_DB_HOST', 'sql105.infinityfree.com'),
+        'host' => spp_env('SPP_DB_HOST', 'YOUR_DB_HOST'),
         'port' => spp_env('SPP_DB_PORT', '3306'),
-        'name' => spp_env('SPP_DB_NAME', 'if0_43508888_spp'),
-        'user' => spp_env('SPP_DB_USER', 'if0_43508888'),
-        'pass' => spp_env('SPP_DB_PASS', 'workshop2spp'),
+        'name' => spp_env('SPP_DB_NAME', 'YOUR_DB_NAME'),
+        'user' => spp_env('SPP_DB_USER', 'YOUR_DB_USER'),
+        'pass' => spp_env('SPP_DB_PASS', 'YOUR_DB_PASSWORD'),
     ],
 
     // The semester students enroll into. Change it each semester (e.g. '2026/2').
@@ -28,13 +28,13 @@ return [
 
     // OPTIONAL: let the chatbot answer ANY general question with an LLM when its built-in knowledge has no answer.
     // Off while the key is empty. Only the question text is sent (never marks, names or IDs). Needs the PHP curl extension.
-    //   Set the key here or in the SPP_LLM_API_KEY environment variable. Uses the Anthropic Messages API format.
+    //   Set the key here or in the SPP_LLM_API_KEY environment variable. Defaults to OpenRouter (openai-compatible).
     'chatbot_llm' => [
-        // Supported providers: anthropic (default) or openai-compatible.
-        'provider' => spp_env('SPP_LLM_PROVIDER', 'anthropic'),
-        'api_key' => spp_env('SPP_LLM_API_KEY', ''),
-        'model'   => spp_env('SPP_LLM_MODEL', 'claude-haiku-5-5'),
-        'url'     => spp_env('SPP_LLM_URL', 'https://api.anthropic.com/v1/messages'),
+        // Supported providers: openai-compatible (default) or anthropic.
+        'provider' => spp_env('SPP_LLM_PROVIDER', 'openai-compatible'),
+        'api_key'  => spp_env('SPP_LLM_API_KEY', ''),
+        'model'    => spp_env('SPP_LLM_MODEL', 'openrouter/free'),
+        'url'      => spp_env('SPP_LLM_URL', 'https://openrouter.ai/api/v1/chat/completions'),
     ],
 
     // Log users out after this many seconds without any activity.
