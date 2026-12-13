@@ -70,6 +70,34 @@ function chat_has(string $q, string ...$phrases): bool
     return false;
 }
 
+/**
+ * Detect advice words that are clearly about an everyday topic, not the
+ * student's academic record. This prevents a single word such as "tips" from
+ * hijacking the meaning of the whole message.
+ */
+function chat_is_nonacademic_advice(string $q): bool
+{
+    $asksForAdvice = chat_word($q, 'tips', 'tip', 'advice', 'recommendation', 'recommendations', 'suggestion', 'suggestions')
+        || chat_has($q, 'what should i do', 'how can i deal', 'how do i handle', 'give me ideas');
+    if (!$asksForAdvice) {
+        return false;
+    }
+
+    $academicContext = chat_word($q, 'academic', 'assignment', 'assignments', 'course', 'courses', 'class', 'classes', 'college', 'university',
+        'study', 'studying', 'exam', 'exams', 'quiz', 'quizzes', 'grade', 'grades', 'mark', 'marks', 'project', 'projects', 'lecturer',
+        'professor', 'subject', 'semester', 'cgpa', 'gpa', 'attendance', 'revision', 'revise', 'homework', 'career', 'internship')
+        || chat_has($q, 'my performance', 'my result', 'my results', 'my risk', 'my course', 'my subject');
+    if ($academicContext) {
+        return false;
+    }
+
+    // Common everyday topics make the user's intent explicit. The final
+    // fallback also handles completely new topics through the configured LLM.
+    return chat_word($q, 'monkey', 'animal', 'animals', 'pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'food', 'recipe', 'recipes',
+        'travel', 'trip', 'holiday', 'weather', 'movie', 'movies', 'music', 'game', 'games', 'relationship', 'friend', 'friends',
+        'car', 'house', 'plant', 'plants', 'fashion', 'news', 'joke', 'jokes');
+}
+
 function chat_normalise(string $msg): string
 {
     $msg = mb_strtolower(trim($msg));
@@ -695,6 +723,16 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
         $firstCode = $rec['courses'][0]['code'] ?? ($pendingList[0]['code'] ?? 'BAXI2223');
         $r .= "💡 *Type the name or code of any subject (e.g. \"$firstCode\") to see its full assessment breakdown and diagnosis!*";
         return $out($r, 'enrolled_subjects');
+    }
+
+    // Do this before the keyword-based academic advice handler. For example,
+    // "today I saw a monkey, give me tips" should be answered as an everyday
+    // question, not as a study-plan request just because it contains "tips".
+    if (chat_is_nonacademic_advice($q)) {
+        if ($llm = chat_llm_answer($message, $GLOBALS['SPP_CHAT_GENERAL_HISTORY'] ?? [])) {
+            return $out('🤖 ' . $llm, 'llm');
+        }
+        return $out("I can help with that, but I need a little more detail. Your message sounds like it is about an everyday topic rather than your academic performance. What kind of tips do you need?", 'clarify');
     }
 
     // 5b. general questions: study skills, university life, the course topics, date/time, maths, small talk
