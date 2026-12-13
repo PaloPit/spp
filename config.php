@@ -27,14 +27,16 @@ return [
     'timezone' => 'Asia/Kuala_Lumpur',
 
     // OPTIONAL: let the chatbot answer ANY general question with an LLM when its built-in knowledge has no answer.
-    // Off while the key is empty. Only the question text is sent (never marks, names or IDs). Needs the PHP curl extension.
-    //   Set the key here or in the SPP_LLM_API_KEY environment variable. Defaults to OpenRouter (openai-compatible).
+    // Off while the key is empty. Only the question and previous general-knowledge
+    // turns are sent (never marks, names, IDs or student-specific answers). Needs PHP curl.
+    //   Set SPP_LLM_API_KEY on the server. OpenRouter is the default OpenAI-compatible provider.
     'chatbot_llm' => [
         // Supported providers: openai-compatible (default) or anthropic.
         'provider' => spp_env('SPP_LLM_PROVIDER', 'openai-compatible'),
         'api_key'  => spp_env('SPP_LLM_API_KEY', ''),
-        'model'    => spp_env('SPP_LLM_MODEL', 'openrouter/free'),
+        'model'    => spp_env('SPP_LLM_MODEL', 'openrouter/auto'),
         'url'      => spp_env('SPP_LLM_URL', 'https://openrouter.ai/api/v1/chat/completions'),
+        'referer'  => spp_env('SPP_LLM_REFERER', ''),
     ],
 
     // Log users out after this many seconds without any activity.

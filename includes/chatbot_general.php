@@ -4,7 +4,8 @@
  *
  *   chat_general($q)        built-in knowledge: study skills, university life, the course topics, date/time, maths, small talk.
  *                           Returns ['reply' => string, 'intent' => string] or null when it has no answer.
- *   chat_llm_answer($text)  OPTIONAL: asks an LLM when nothing above matched (config.php > chatbot_llm). Only the question is sent.
+ *   chat_llm_answer($text, $history) OPTIONAL: asks an LLM when nothing above matched (config.php > chatbot_llm).
+ *                                      Only general-knowledge history is sent.
  *
  * $q is the lower-cased, whitespace-normalised message (see chat_normalise()).
  */
@@ -170,9 +171,9 @@ function chat_general(string $q): ?array
 
 /**
  * OPTIONAL LLM fallback. Returns the answer text, or null when no key is set or anything goes wrong
- * (the bot then shows its normal "I'm not sure" message). Only the question text leaves the server.
+ * (the bot then shows its normal "I'm not sure" message). Only general-knowledge text leaves the server.
  */
-function chat_llm_answer(string $question): ?string
+function chat_llm_answer(string $question, array $history = []): ?string
 {
     $cfg = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
     if (empty($cfg['api_key']) || !function_exists('curl_init')) {
@@ -186,24 +187,41 @@ function chat_llm_answer(string $question): ?string
         . 'legal or financial advice beyond general pointers and suggest a professional. Refuse anything harmful. If the student seems in distress, '
         . 'be kind and point them to their advisor, campus counselling, Befrienders KL 03-7627 2929 or 999 in an emergency.';
     $ch = curl_init((string) $cfg['url']);
+    // Keep the prompt small and exclude any accidental non-text values. The API
+    // endpoint only calls this function after all student-specific intents have
+    // been handled; $history is limited to general-knowledge turns by the caller.
+    $messages = [['role' => 'system', 'content' => $system]];
+    foreach (array_slice($history, -6) as $turn) {
+        if (!is_array($turn) || !in_array($turn['role'] ?? '', ['user', 'assistant'], true)) {
+            continue;
+        }
+        $content = trim((string) ($turn['content'] ?? ''));
+        if ($content !== '') {
+            $messages[] = ['role' => $turn['role'], 'content' => mb_substr($content, 0, 700)];
+        }
+    }
+    $messages[] = ['role' => 'user', 'content' => mb_substr($question, 0, 500)];
+
     $payload = $provider === 'openai-compatible'
         ? [
-            'model' => (string) ($cfg['model'] ?? 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => mb_substr($question, 0, 500)],
-            ],
+            'model' => (string) ($cfg['model'] ?? 'openrouter/auto'),
+            'messages' => $messages,
             'temperature' => 0.3,
             'max_tokens' => 450,
         ]
         : [
-            'model' => (string) ($cfg['model'] ?? 'claude-haiku-5-5'),
+            'model' => (string) ($cfg['model'] ?? 'claude-3-5-haiku-latest'),
             'max_tokens' => 450,
             'system' => $system,
-            'messages' => [['role' => 'user', 'content' => mb_substr($question, 0, 500)]],
+            'messages' => array_values(array_filter($messages, fn($m) => $m['role'] !== 'system')),
         ];
     $headers = $provider === 'openai-compatible'
-        ? ['content-type: application/json', 'Authorization: Bearer ' . $cfg['api_key']]
+        ? array_values(array_filter([
+            'content-type: application/json',
+            'Authorization: Bearer ' . $cfg['api_key'],
+            !empty($cfg['referer']) ? 'HTTP-Referer: ' . $cfg['referer'] : null,
+            'X-Title: Student Performance Assistant',
+        ]))
         : ['content-type: application/json', 'x-api-key: ' . $cfg['api_key'], 'anthropic-version: 2023-06-01'];
     curl_setopt_array($ch, [
         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5,

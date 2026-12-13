@@ -889,9 +889,10 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
     }
 
     // Optional general-knowledge fallback. All student-specific intents have
-    // already returned above, so only the question text is sent to the LLM.
+    // already returned above, so only the question and safe general-knowledge
+    // history are sent to the LLM.
     // If no key is configured or the service fails, keep the safe local reply.
-    if ($llm = chat_llm_answer($message)) {
+    if ($llm = chat_llm_answer($message, $GLOBALS['SPP_CHAT_GENERAL_HISTORY'] ?? [])) {
         return $out('🤖 ' . $llm, 'llm');
     }
 
