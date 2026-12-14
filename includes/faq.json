@@ -1,0 +1,149 @@
+[
+  {
+    "question": "What is this system?",
+    "also": [
+      "what is this website",
+      "what is this project",
+      "purpose of this system",
+      "student performance prediction system"
+    ],
+    "answer": "This is the Student Performance Prediction system. It uses your coursework marks to predict your academic risk before the final exam, so you can get help early."
+  },
+  {
+    "question": "Who can use this system?",
+    "also": [
+      "user roles"
+    ],
+    "answer": "There are three roles: students, lecturers and academic advisors."
+  },
+  {
+    "question": "What can a student do?",
+    "also": [
+      "student features"
+    ],
+    "answer": "Students can enroll in a course, view their risk report and recommendations, and ask the chatbot about their performance."
+  },
+  {
+    "question": "What can a lecturer do?",
+    "also": [
+      "lecturer features"
+    ],
+    "answer": "Lecturers choose the courses they teach, enter marks or import a CSV file, view predictions and try what-if checks for enrolled students."
+  },
+  {
+    "question": "What can an academic advisor do?",
+    "also": [
+      "what can advisor do",
+      "advisor features"
+    ],
+    "answer": "Advisors view their advisees and write advising notes."
+  },
+  {
+    "question": "How do I enroll in a course?",
+    "also": [
+      "how to enroll",
+      "how to register course",
+      "enroll course",
+      "how do I enrol in a course"
+    ],
+    "answer": "Open your student page, choose Enroll Course, then pick the subject and the lecturer or class for the current semester."
+  },
+  {
+    "question": "Why does my course show awaiting marks?",
+    "also": [
+      "awaiting marks"
+    ],
+    "answer": "You are enrolled, but your lecturer has not entered your marks yet. The prediction appears after they do."
+  },
+  {
+    "question": "Which marks are used for the prediction?",
+    "also": [
+      "prediction inputs",
+      "what data is used for prediction"
+    ],
+    "answer": "Five marks known before the final exam: midterm, assignments, quizzes, participation and projects."
+  },
+  {
+    "question": "What do the risk levels mean?",
+    "also": [
+      "what is high risk",
+      "what is medium risk",
+      "what is low risk"
+    ],
+    "answer": "High Risk means a predicted grade of D or F, Medium Risk means C, and Low Risk means A or B."
+  },
+  {
+    "question": "How is the final grade weighted?",
+    "also": [
+      "grade weightage",
+      "mark weightage",
+      "assessment weight"
+    ],
+    "answer": "Projects 30%, final exam 25%, midterm 15%, assignments 15%, quizzes 10% and participation 5%."
+  },
+  {
+    "question": "Which model does the system use?",
+    "also": [
+      "prediction model",
+      "which model do you use",
+      "machine learning model",
+      "algorithm used",
+      "random forest"
+    ],
+    "answer": "A tuned Random Forest model with 300 trees, trained on a dataset of 5,000 students."
+  },
+  {
+    "question": "How accurate is the prediction?",
+    "also": [
+      "model accuracy",
+      "accuracy"
+    ],
+    "answer": "On 1,000 unseen students, accuracy was 63.6%, compared with 46.1% for always guessing the biggest class. It is an estimate, not a guarantee."
+  },
+  {
+    "question": "How is the predicted final mark calculated?",
+    "also": [
+      "predicted final mark calculation"
+    ],
+    "answer": "It comes from a separate ridge regression model that uses the same five marks. The Random Forest predicts only the risk level."
+  },
+  {
+    "question": "Is attendance used in the prediction?",
+    "also": [
+      "attendance used in model"
+    ],
+    "answer": "No. Attendance is not used by the prediction model, but the 75% attendance requirement still applies."
+  },
+  {
+    "question": "What is the minimum attendance requirement?",
+    "also": [
+      "minimum attendance",
+      "attendance requirement"
+    ],
+    "answer": "The minimum attendance requirement is 75%."
+  },
+  {
+    "question": "What is the student ID format?",
+    "also": [
+      "matric number format",
+      "student id format"
+    ],
+    "answer": "B, then the faculty code (00 to 15), the enrolment year (2 digits) and a 5-digit running number, for example B152510001."
+  },
+  {
+    "question": "Can the chatbot change marks?",
+    "also": [
+      "can chatbot edit marks"
+    ],
+    "answer": "No. The chatbot can only read records. Contact your lecturer if a mark is wrong."
+  },
+  {
+    "question": "What technology is used to build this system?",
+    "also": [
+      "technology used",
+      "programming language used",
+      "tech stack"
+    ],
+    "answer": "It is built with PHP and MySQL and hosted on InfinityFree. The trained model runs directly in PHP, so no Python server is needed."
+  }
+]

@@ -15,6 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/ml.php';
 require_once __DIR__ . '/chatbot_general.php';
 require_once __DIR__ . '/subject_tips.php';
+require_once __DIR__ . '/chatbot_faq.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];
@@ -507,6 +508,11 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
             . "Is there someone near you, a friend, family member, your academic advisor or the campus counselling centre, you can tell or sit with right now? I'm here too, but they can be with you in person.", 'crisis');
     }
 
+    // CGPA is outside this system: it predicts risk and marks per course only
+    if (chat_word($q, 'cgpa', 'gpa')) {
+        return $out('Sorry, I cannot answer this question. This is a student performance prediction system and it does not have your CGPA. Ask "What is my risk level?" instead.', 'cgpa');
+    }
+
     // 1. the bot can read, never change, the data
     if (preg_match('/\b(change|edit|update|fix|raise|increase|delete|remove|set|modify)\b.{0,25}\b(my )?(marks?|scores?|grades?|attendance|records?|results?)\b/u', $q)
         && !preg_match('/\b(if|what if|suppose)\b/u', $q)) {
@@ -536,6 +542,11 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
             $r .= "\nAnd the numbers aren't a verdict: the final exam is still ahead, and I can help you make a small plan. Just ask *\"How can I improve?\"*";
         }
         return $out($r, 'support', $pinned ? $co : null);
+    }
+
+    // your own questions and answers (includes/faq.json), no AI
+    if ($faq = chat_faq_answer($message)) {
+        return $out($faq, 'faq');
     }
 
     // Handle common multi-part questions before the single-intent branches.
