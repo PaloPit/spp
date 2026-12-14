@@ -10,6 +10,30 @@ let SUMMARY = null;
 let ROSTER_OFFSET = 0, ROSTER_TOTAL = 0, rosterSeq = 0;
 let activeChips = { high: true, med: true, low: true };
 
+let exportCoursesLoaded = false;
+async function toggleExportPanel(show = null) {
+  const panel = $('export-panel');
+  const shouldShow = show === null ? panel.classList.contains('hidden') : show;
+  panel.classList.toggle('hidden', !shouldShow);
+  if (!shouldShow || exportCoursesLoaded) return;
+  try {
+    await loadMyCourses();
+    $('export-course').innerHTML = '<option value="">All courses I teach</option>' +
+      LC.mine.map(c => `<option value="${c.id}">${esc(c.code)} - ${esc(c.name)}</option>`).join('');
+    exportCoursesLoaded = true;
+  } catch (e) {
+    $('export-course').innerHTML = '<option value="">Unable to load courses</option>';
+  }
+}
+function downloadLecturerExport() {
+  const params = new URLSearchParams();
+  const course = $('export-course').value;
+  const semester = $('export-semester').value;
+  if (course) params.set('courseId', course);
+  if (semester) params.set('semester', semester);
+  window.location.href = 'api/export_csv.php' + (params.toString() ? '?' + params : '');
+}
+
 // ---------------- shared bits ----------------
 function fillAdvisorSelect(id, noneLabel) {
   const sel = $(id);

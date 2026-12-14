@@ -38,8 +38,30 @@ $user = require_role('lecturer');
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" onclick="showView('add')">➕ Add Marks</button>
           <button class="btn btn-ghost btn-sm" onclick="showView('import')">📤 Import CSV</button>
-          <a class="btn btn-ghost btn-sm" href="api/export_csv.php" title="Download the roster with predictions">📥 Export CSV</a>
+          <button class="btn btn-ghost btn-sm" onclick="toggleExportPanel()" title="Choose which students to export">📥 Export CSV</button>
           <button class="btn btn-ghost btn-sm" onclick="rescoreAll()" title="Re-run the model on records scored by an older model">🔄 Re-score</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="export-panel" style="padding:1rem 1.25rem">
+        <div class="card-title">📥 Export student records</div>
+        <div class="card-subtitle" style="margin-bottom:0.8rem">Export all students in your classes or limit the CSV to one course and/or semester.</div>
+        <div class="form-row" style="align-items:flex-end">
+          <div>
+            <label for="export-course">Course</label>
+            <select id="export-course" style="margin-bottom:0"></select>
+          </div>
+          <div>
+            <label for="export-semester">Semester</label>
+            <select id="export-semester" style="margin-bottom:0">
+              <option value="">All semesters</option>
+              <option value="Current">Current</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:0.5rem">
+            <button class="btn btn-primary" onclick="downloadLecturerExport()">📥 Download CSV</button>
+            <button class="btn btn-ghost" onclick="toggleExportPanel(false)">Cancel</button>
+          </div>
         </div>
       </div>
 
