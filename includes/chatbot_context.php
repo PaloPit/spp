@@ -46,25 +46,37 @@ function chat_model_plan_reply(RiskModel $model, array $course, bool $academicAu
     }
     $plan = chat_model_plan($model, $course);
     $base = $plan['baseline'];
-    $reply = '🎯 **Model-based improvement plan for ' . chat_label($course) . "**\n\n"
-        . 'Predicted risk: **' . $base['risk'] . '**. Predicted final mark: **' . chat_fmt($base['predictedTotal']) . "/100**.\n\n"
-        . "I tested increasing each assessment by up to 10 percentage points separately, using the active risk and final-mark models. Priorities are ranked by reduction in predicted high-risk probability, then predicted mark gain.\n\n";
+    $reply = '🎯 **Your study plan for ' . chat_label($course) . "**\n\n"
+        . 'Current risk level: **' . $base['risk'] . '**. Estimated final mark: **' . chat_fmt($base['predictedTotal']) . "/100**.\n\n";
+    if ($plan['priorities']) {
+        $reply .= "**What should you focus on first?**\n\n"
+            . "Based on your current results, these are the areas worth working on first.\n\n";
+    }
     foreach ($plan['priorities'] as $i => $item) {
         $key = $item['key'];
-        $reply .= ($i + 1) . '. **' . CHAT_LABELS[$key] . '**: ' . chat_fmt($item['from']) . '% → ' . chat_fmt($item['to']) . '%; '
-            . 'estimated high-risk probability reduction ' . chat_fmt($item['risk_drop'] * 100) . ' percentage points; predicted mark gain '
-            . chat_fmt($item['mark_gain']) . '. ' . CHAT_TIPS[$key] . "\n";
+        $reply .= ($i + 1) . '. **' . CHAT_LABELS[$key] . '** — Aim to improve from '
+            . chat_fmt($item['from']) . '% to ' . chat_fmt($item['to']) . "%.\n"
+            . '   ' . CHAT_TIPS[$key] . "\n";
+        if ($item['risk_drop'] > 0) {
+            $reply .= "   This could lower your chance of being at high risk.\n";
+        }
+        if ($item['mark_gain'] > 0) {
+            $reply .= '   Your estimated final mark could increase by about ' . chat_fmt($item['mark_gain']) . " marks out of 100.\n";
+        }
+        $reply .= "\n";
     }
-    if (!$plan['priorities']) $reply .= "No tested assessment increase improved either outcome without worsening the other. Discuss available options with your lecturer.\n";
-    $reply .= "\nThese are hypothetical model estimates, not causal effects or guarantees. Recorded marks may not be changeable; check with your lecturer.";
+    if (!$plan['priorities']) {
+        $reply .= "I could not find a clear improvement target from the scores I checked. Ask your lecturer what you can work on next.\n\n";
+    }
+    $reply .= "These are possible results if you improve each score on its own, not guaranteed marks. If a mark has already been recorded, ask your lecturer what you can still improve.";
     // Only the supplementary explanation is external. The plan is always produced locally.
     if ($academicAuthorized && !empty($plan['priorities'])) {
         $explanation = chat_llm_model_explanation(chat_model_context($plan));
         if ($explanation !== null) {
-            $reply .= "\n\n🤖 **AI explanation (supplementary):** " . $explanation;
+            $reply .= "\n\n🤖 **A little advice:** " . $explanation;
             return ['reply' => $reply, 'intent' => 'model_plan_llm', 'course' => $course['code']];
         }
-        $reply .= "\n\nAI explanation unavailable or disabled; the model-based plan above is still valid.";
+        $reply .= "\n\nYou can still follow the study plan above even if extra AI advice is unavailable.";
     }
     return ['reply' => $reply, 'intent' => 'model_plan', 'course' => $course['code']];
 }

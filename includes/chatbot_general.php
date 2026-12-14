@@ -216,7 +216,8 @@ function chat_llm_model_explanation(array $context): ?string
         return null;
     }
     $provider = strtolower((string) ($cfg['provider'] ?? 'anthropic'));
-    $system = 'Explain the supplied model-based academic plan in simple English in at most 90 words. '
+    $system = 'Speak directly to a student in friendly, everyday English, in at most 50 words. '
+        . 'Use short sentences and practical actions. Avoid technical terms such as probability, regression, simulation, and percentage points. '
         . 'Use only the supplied assessment priorities in their given order and approved tips. '
         . 'Do not add priorities, numerical claims, predictions, grades or new recommendations. '
         . 'State that model estimates are not guarantees. Do not claim causal effects. No markdown links.';
