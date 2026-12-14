@@ -116,7 +116,7 @@ $user = require_role('lecturer');
       </div>
       <div id="crs-alert"></div>
       <div class="card">
-        <div class="card-title">🎓 Courses I Teach</div>
+        <div class="card-title">🎓 Courses I Teach <span class="badge" style="margin-left:auto">Maximum 5 subjects</span></div>
         <div id="crs-mine" style="overflow-x:auto"></div>
       </div>
       <div class="grid-2">
@@ -135,7 +135,7 @@ $user = require_role('lecturer');
             <div><label for="crs-code">Course Code</label><input type="text" id="crs-code" placeholder="e.g. BAXI2223" maxlength="20" autocomplete="off" style="text-transform:uppercase" /></div>
             <div><label for="crs-name">Course Name</label><input type="text" id="crs-name" placeholder="e.g. MACHINE LEARNING" maxlength="150" autocomplete="off" /></div>
           </div>
-          <button class="btn btn-primary btn-w100" onclick="createCourse()">➕ Create &amp; Add to My Courses</button>
+          <button class="btn btn-primary btn-w100" id="crs-create-btn" onclick="createCourse()">➕ Create &amp; Add to My Courses</button>
         </div>
       </div>
     </div>

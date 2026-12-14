@@ -228,10 +228,11 @@ async function renderCourses() {
   try { await loadMyCourses(); } catch (e) { showAlert('crs-alert', 'error', '⚠️ ' + esc(e.message)); return; }
   renderMyCourses();
   renderCatalog();
+  $('crs-create-btn').disabled = LC.mine.length >= 5;
 }
 function renderMyCourses() {
   const th = 'padding:0.6rem 0.75rem', td = 'padding:0.7rem 0.75rem';
-  $('crs-mine').innerHTML = LC.mine.length ? `<table style="width:100%;border-collapse:collapse;font-size:0.875rem">
+  $('crs-mine').innerHTML = LC.mine.length ? `<div style="font-size:0.8rem;color:var(--text3);margin-bottom:0.6rem">${LC.mine.length} of 5 subjects assigned</div><table style="width:100%;border-collapse:collapse;font-size:0.875rem">
     <thead><tr style="border-bottom:2px solid var(--border);text-align:left;color:var(--text2)"><th style="${th}">Course</th><th style="${th}">Lecturers</th><th style="${th}">Enrolled</th><th style="${th}">Awaiting marks</th><th style="${th}"></th></tr></thead>
     <tbody>${LC.mine.map(c => `<tr style="border-bottom:1px solid var(--border)">
       <td style="${td}"><strong>${esc(c.code)}</strong> - ${esc(c.name)}</td><td style="${td}">${lecNames(c)}</td>
@@ -242,6 +243,10 @@ function renderMyCourses() {
     : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue, or create a new one.');
 }
 function renderCatalog() {
+  if (LC.mine.length >= 5) {
+    $('crs-catalog').innerHTML = emptyNote('You have reached the maximum of 5 subjects. Remove a subject before adding another.');
+    return;
+  }
   const q = ($('crs-search').value || '').trim().toLowerCase();
   const list = LC.catalog.filter(c => !c.mine && (!q || (c.code + ' ' + c.name + ' ' + c.lecturers.join(' ')).toLowerCase().includes(q)));
   $('crs-catalog').innerHTML = list.length ? list.map(c => `<div class="rec-card" style="align-items:center"><div style="flex:1"><strong>${esc(c.code)}</strong> - ${esc(c.name)}
