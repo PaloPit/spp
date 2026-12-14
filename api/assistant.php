@@ -159,11 +159,13 @@ if (!is_post()) {
         $rows = array_reverse($st->fetchAll());
     }
 
+    $intent = chat_latest_bot($uid, $currentSessionId)['intent'] ?? 'greeting';
     api_out([
         'ok'         => true,
         'session_id' => $currentSessionId,
         'is_current' => true,
-        'intent' => chat_latest_bot($uid, $currentSessionId)['intent'] ?? 'greeting',
+        'intent' => $intent,
+        'choices' => $intent === 'model_plan_select' ? chat_plan_choices(chat_record($user)) : [],
         'messages'   => array_map(fn($r) => [
             'id'      => (int) $r['id'],
             'sender'  => $r['sender'],
@@ -244,7 +246,7 @@ if ($choice === 'end') {
 $llmConfig = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
 $academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
     && ($llmConfig['academic_context_automatic_authorized'] ?? false) === true;
-$result = $result ?? chat_reply($user, $message, chat_record($user), $last, $academicAuthorized);
+$result = $result ?? chat_reply($user, $message, chat_record($user), $last, $academicAuthorized, $previousIntent);
 chat_store($uid, 'user', $message, null, null, $currentSessionId);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course'], $currentSessionId);
 
@@ -252,5 +254,6 @@ api_out([
     'ok'         => true,
     'reply'      => $result['reply'],
     'intent'     => $result['intent'],
+    'choices'    => $result['choices'] ?? [],
     'session_id' => $currentSessionId,
 ]);

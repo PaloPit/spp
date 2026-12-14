@@ -112,18 +112,23 @@ let chatBusy = false;
 let activeSessionId = null;
 let viewingPastSession = false;
 let chatFlowIntent = null;
+let chatFlowChoices = [];
 
-function setChatFlow(intent) {
+function setChatFlow(intent, choices = []) {
   chatFlowIntent = intent || null;
+  chatFlowChoices = Array.isArray(choices) ? choices : [];
   $('chat-flow-actions')?.remove();
   const ended = chatFlowIntent === 'chat_ended';
   $('chat-input').disabled = ended;
   $('chat-send').disabled = chatBusy || ended;
-  if (!['unrelated', 'subject_unenrolled'].includes(chatFlowIntent)) return;
+  if (!['unrelated', 'subject_unenrolled', 'model_plan_select'].includes(chatFlowIntent)) return;
   const actions = document.createElement('div');
   actions.id = 'chat-flow-actions';
   actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
-  for (const [label, value] of (chatFlowIntent === 'unrelated' ? [['Yes, new chat','Yes'], ['No, end chat','No']] : [['Yes, enroll','Yes'], ['No, thanks','No']])) {
+  const options = chatFlowIntent === 'model_plan_select'
+    ? [...chatFlowChoices.map(c => [c.label, c.code]), ['Cancel', 'Cancel']]
+    : chatFlowIntent === 'unrelated' ? [['Yes, new chat','Yes'], ['No, end chat','No']] : [['Yes, enroll','Yes'], ['No, thanks','No']];
+  for (const [label, value] of options) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn btn-primary btn-sm'; btn.textContent = label;
     btn.onclick = () => sendChatMsg(value);
@@ -178,7 +183,7 @@ async function loadChat() {
     activeSessionId = d.session_id;
     d.messages.forEach(m => m.sender === 'user' ? appendUserMsg(m.content) : appendBotMsg(m.content));
     chatLoaded = true;
-    setChatFlow(d.intent);
+    setChatFlow(d.intent, d.choices);
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
@@ -306,7 +311,7 @@ async function startNewChat() {
     activeSessionId = d.session_id;
     d.messages.forEach(m => m.sender === 'user' ? appendUserMsg(m.content) : appendBotMsg(m.content));
     chatLoaded = true;
-    setChatFlow(d.intent);
+    setChatFlow(d.intent, d.choices);
     setTimeout(() => {
       const input = $('chat-input');
       if (input) input.focus();
@@ -397,7 +402,7 @@ async function sendChatMsg(msg) {
       appendBotMsg(d.reply);
     }
     if (d.session_id) activeSessionId = d.session_id;
-    setChatFlow(d.intent);
+    setChatFlow(d.intent, d.choices);
     if (d.intent === 'enrollment_open') {
       toggleChat(false);
       showView('enroll');
@@ -405,7 +410,7 @@ async function sendChatMsg(msg) {
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
-    setChatFlow(chatFlowIntent);
+    setChatFlow(chatFlowIntent, chatFlowChoices);
   } finally {
     chatBusy = false;
     $('chat-send').disabled = chatFlowIntent === 'chat_ended';

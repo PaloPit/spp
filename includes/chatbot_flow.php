@@ -84,7 +84,67 @@ function chat_flow_related(string $q): bool
         || (bool) preg_match('/^(?:hi|hello|hey|hai|salam|help|menu|thanks|thank you|bye|goodbye|who are you|what can you do|how can i improve|why this prediction|how am i doing|what is my risk|which assessment should i improve first|how accurate is the prediction|bagaimana saya boleh meningkatkan prestasi akademik saya)[ ?.!,]*$/u', $q);
 }
 
-function chat_flow_reply(array $user, string $message, ?array $rec, ?string $lastCourse, bool $authorized, array $catalogue): array
+/** Only the authenticated student's current-semester enrollments are selectable. */
+function chat_plan_subjects(?array $rec): array
+{
+    $semester = (string) ($GLOBALS['SPP_CONFIG']['default_semester'] ?? '2026/1');
+    $subjects = [];
+    foreach (['courses', 'pending'] as $group) {
+        foreach ($rec[$group] ?? [] as $course) {
+            if (($course['semester'] ?? '') !== $semester) continue;
+            $code = strtoupper($course['code']);
+            if (!isset($subjects[$code])) {
+                $subjects[$code] = ['course' => $course, 'pending' => $group === 'pending'];
+            }
+        }
+    }
+    ksort($subjects);
+    return $subjects;
+}
+
+function chat_plan_choices(?array $rec): array
+{
+    $choices = [];
+    foreach (chat_plan_subjects($rec) as $code => $item) {
+        $choices[] = ['code' => $code, 'label' => chat_label($item['course']) . ($item['pending'] ? ' (marks pending)' : '')];
+    }
+    return $choices;
+}
+
+function chat_plan_prompt(?array $rec, string $prefix = ''): array
+{
+    $choices = chat_plan_choices($rec);
+    if (!$choices) return ['reply' => '📚 You have no enrolled subjects this semester. Please use Enroll Course first.', 'intent' => 'model_plan', 'course' => null];
+    $reply = $prefix . "📚 **Which subject would you like a study plan for?**\n\n"
+        . implode("\n", array_map(fn($c) => '• ' . $c['label'], $choices))
+        . "\n\nSelect a subject below or type its subject code.";
+    return ['reply' => $reply, 'intent' => 'model_plan_select', 'course' => null, 'choices' => $choices];
+}
+
+function chat_plan_select(?array $rec, string $q, bool $authorized): array
+{
+    $q = trim($q, " ?!.\t\n");
+    if (in_array($q, ['cancel', 'no', 'never mind'], true)) {
+        return ['reply' => 'No problem! Ask me whenever you need help with your studies.', 'intent' => 'model_plan_cancelled', 'course' => null];
+    }
+    $matches = [];
+    foreach (chat_plan_subjects($rec) as $code => $item) {
+        $course = $item['course'];
+        if (strtoupper(preg_replace('/\s+/', '', $q)) === $code
+            || $q === chat_normalise($course['name']) || $q === chat_normalise(chat_label($course))) {
+            $matches[] = $item;
+        }
+    }
+    if (count($matches) !== 1) return chat_plan_prompt($rec, "Please choose one of your enrolled subjects.\n\n");
+    $item = $matches[0];
+    $course = $item['course'];
+    if ($item['pending']) {
+        return chat_plan_prompt($rec, '⏳ **' . chat_label($course) . "**: Your lecturer has not entered your coursework marks yet. I can prepare your personalised study plan once they are available.\n\n");
+    }
+    return chat_model_plan_reply(RiskModel::active(), $course, $authorized);
+}
+
+function chat_flow_reply(array $user, string $message, ?array $rec, ?string $lastCourse, bool $authorized, array $catalogue, ?string $previousIntent = null): array
 {
     $q = chat_normalise($message);
     $q = trim(preg_replace('/^[^\p{L}\p{N}]+/u', '', $q) ?? $q);
@@ -100,6 +160,23 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     }
     if (chat_word($q, 'cgpa', 'gpa') || preg_match('/\b(?:change|edit|update|delete|remove|modify)\b.{0,25}\b(?:marks?|scores?|grades?|attendance|records?)\b/u', $q)) {
         return chat_reply_local($user, $message, $rec, $lastCourse, false);
+    }
+    // The study-plan shortcut always asks first, even if another course was discussed.
+    $planQuestion = trim($q, " ?!.\t\n");
+    if (in_array($planQuestion, ['model-based study plan', 'model based study plan', 'study plan', 'create a study plan based on my performance'], true)) {
+        return chat_plan_prompt($rec);
+    }
+    // A selection is resolved only against fresh, authenticated enrollment records.
+    // Other explicit academic requests can leave the selector and use normal routing.
+    if ($previousIntent === 'model_plan_select') {
+        $isSubjectChoice = false;
+        foreach (chat_plan_subjects($rec) as $item) {
+            if (in_array($planQuestion, [chat_normalise($item['course']['name']), chat_normalise(chat_label($item['course']))], true)) {
+                $isSubjectChoice = true;
+                break;
+            }
+        }
+        if ($isSubjectChoice || !chat_flow_related($q)) return chat_plan_select($rec, $q, $authorized);
     }
     preg_match_all('/\b[a-z]{4}\s*\d{4}\b/i', $q, $codeMentions);
     if (count(array_unique(array_map(fn($x) => preg_replace('/\s+/', '', $x), $codeMentions[0]))) > 1) {

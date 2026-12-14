@@ -471,9 +471,9 @@ function chat_greeting(array $user, ?array $rec): string
 /**
  * @param array|null $rec the student's own record from rec_build() (null = no marks yet)
  */
-function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array
+function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false, ?string $previousIntent = null): array
 {
-    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, chat_flow_catalogue());
+    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, chat_flow_catalogue(), $previousIntent);
 }
 
 function chat_reply_local(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array

@@ -62,15 +62,16 @@ if ((int) $st->fetchColumn() >= 20) {
 }
 
 // the course the bot talked about last, so follow-ups ("and its attendance?") stay on the same course
-$st = db()->prepare("SELECT course_code FROM chat_messages WHERE user_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
+$st = db()->prepare("SELECT course_code, intent FROM chat_messages WHERE user_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
 $st->execute([$uid]);
-$last = $st->fetchColumn() ?: null;
+$previous = $st->fetch() ?: [];
+$last = $previous['course_code'] ?? null;
 
 // Academic context may be shared automatically only after server-side authorization.
 $llmConfig = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
 $academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
     && ($llmConfig['academic_context_automatic_authorized'] ?? false) === true;
-$result = chat_reply($user, $message, chat_record($user), $last, $academicAuthorized);
+$result = chat_reply($user, $message, chat_record($user), $last, $academicAuthorized, $previous['intent'] ?? null);
 chat_store($uid, 'user', $message);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course']);
-api_out(['ok' => true, 'reply' => $result['reply'], 'intent' => $result['intent']]);
+api_out(['ok' => true, 'reply' => $result['reply'], 'intent' => $result['intent'], 'choices' => $result['choices'] ?? []]);
