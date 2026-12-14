@@ -17,6 +17,7 @@ require_once __DIR__ . '/chatbot_general.php';
 require_once __DIR__ . '/subject_tips.php';
 require_once __DIR__ . '/chatbot_faq.php';
 require_once __DIR__ . '/chatbot_context.php';
+require_once __DIR__ . '/chatbot_flow.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];
@@ -417,7 +418,7 @@ function chat_format_subject_details(array $user, array $sub, ?array $enrolled, 
     }
 
     // CASE 3: Student is NOT enrolled in this course!
-    $sem = $rec['courses'][0]['semester'] ?? ($rec['pending'][0]['semester'] ?? ($GLOBALS['SPP_CONFIG']['default_semester'] ?? '2026/1'));
+    $sem = $GLOBALS['SPP_CONFIG']['default_semester'] ?? '2026/1';
     $matric = $user['user_id'] ?? 'Student';
 
     $r = "$icon **Subject Information: $code – $name**\n";
@@ -437,7 +438,7 @@ function chat_format_subject_details(array $user, array $sub, ?array $enrolled, 
     }
 
     $r .= "💡 **Taking this subject this semester?**\n";
-    $r .= "Go to **📚 Enroll Course** in the navigation menu to register **$code** under your matric number (**$matric**). Once registered, your lecturer can enter your marks and generate your AI performance diagnosis.\n\n";
+    $r .= "Would you like to enroll in **$code**? Open **Enroll Course** to choose your class and confirm enrollment. Once your lecturer enters marks, your prediction will be available.\n\n";
 
     if ($studyTip) {
         $r .= "🎯 **Study Tip:** $studyTip\n";
@@ -459,9 +460,9 @@ function chat_greeting(array $user, ?array $rec): string
             ? " with **$n course(s)** needing attention. Ask me *\"What is my problematic course?\"*, *\"Tips for each subject\"*, or *\"How can I improve?\"*!"
             : '. All your courses look on track! Ask me about your marks, subject tips, or how the prediction works.';
     } elseif ($rec && !empty($rec['pending'])) {
-        $g .= "You're enrolled in " . count($rec['pending']) . " course(s) and your lecturer hasn't entered your marks yet. Meanwhile I can give you subject study tips, answer exam questions, or anything general. Ask me anything!";
+        $g .= "You're enrolled in " . count($rec['pending']) . " course(s) and your lecturer hasn't entered your marks yet. Meanwhile I can answer questions about your subjects and this system.";
     } else {
-        $g .= "You haven't enrolled in a course yet. Use **Enroll Course** in the menu. I can still give you subject study tips and answer general questions. Ask me anything!";
+        $g .= "You haven't enrolled in a course yet. Use **Enroll Course** in the menu. I can still answer questions about available subjects and this system.";
     }
     return $g;
 }
@@ -471,6 +472,11 @@ function chat_greeting(array $user, ?array $rec): string
  * @param array|null $rec the student's own record from rec_build() (null = no marks yet)
  */
 function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array
+{
+    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, chat_flow_catalogue());
+}
+
+function chat_reply_local(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array
 {
     $q = chat_normalise($message);
     $name = explode(' ', trim($user['full_name']))[0] ?: 'there';
@@ -530,7 +536,7 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
     // 3. who are you / what can you do
     if (chat_has($q, 'who are you', 'what are you', 'what can you do', 'your name', 'what do you do') || ($words <= 2 && chat_word($q, 'help', 'menu'))) {
         return $out("🤖 I'm the **AI Academic Assistant** for this system. I read **your own** marks and the early-warning model's prediction and explain them in plain language. I can tell you:\n"
-            . "• your **problematic course** and **risk level**\n• **why** the model predicted it\n• your **predicted final mark**\n• each assessment: midterm, assignments, quizzes, participation, projects\n• **attendance**, your **advisor** and **lecturer**\n• **what-if** scenarios, e.g. *\"What if I score 80 in projects?\"*\n• **study tips for each subject** (NLP, ML, AI, Algorithms, OOP, OS, Maths, CI, PM, Graphics)\n• **how to improve** and study habits\n\n💬 I can also answer **general questions**: study skills (Pomodoro, exam prep, notes), CGPA, internships and CVs, the topics of your courses (ML, NLP, OS, OOP…), quick maths and the date.\n\nI can't change any data.", 'about');
+            . "• your **problematic course** and **risk level**\n• **why** the model predicted it\n• your **predicted final mark**\n• each assessment: midterm, assignments, quizzes, participation, projects\n• **attendance**, your **advisor** and **lecturer**\n• **what-if** scenarios, e.g. *\"What if I score 80 in projects?\"*\n• **study tips for each subject** (NLP, ML, AI, Algorithms, OOP, OS, Maths, CI, PM, Graphics)\n• **how to improve** and study habits\n\n💬 I can answer questions about this system and its available subjects only.\n\nI can't change any data.", 'about');
     }
 
     // 4. stress / feeling overwhelmed (before study tips)
@@ -759,15 +765,11 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
     // Do this before the keyword-based academic advice handler. For example,
     // "today I saw a monkey, give me tips" should be answered as an everyday
     // question, not as a study-plan request just because it contains "tips".
-    if (chat_is_nonacademic_advice($q)) {
-        if ($llm = chat_llm_answer($message, $GLOBALS['SPP_CHAT_GENERAL_HISTORY'] ?? [])) {
-            return $out('🤖 ' . $llm, 'llm');
-        }
-        return $out("I can help with that, but I need a little more detail. Your message sounds like it is about an everyday topic rather than your academic performance. What kind of tips do you need?", 'clarify');
-    }
+    if (chat_is_nonacademic_advice($q)) return chat_flow_decline();
 
-    // 5b. general questions: study skills, university life, the course topics, date/time, maths, small talk
-    if ($g = chat_general($q)) {
+    // General knowledge, dates and arithmetic are outside the project-only route.
+    // Retain local academic study guidance, not unrestricted general LLM requests.
+    if (($g = chat_general($q)) && in_array($g['intent'], ['kb_study', 'kb_wellbeing'], true)) {
         return $out($g['reply'], $g['intent']);
     }
 
@@ -964,22 +966,5 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
         return $out("Goodbye $name! 👋", 'bye');
     }
 
-    // Optional general-knowledge fallback. All student-specific intents have
-    // already returned above, so only the question and safe general-knowledge
-    // history are sent to the LLM.
-    // If no key is configured or the service fails, keep the safe local reply.
-    if ($llm = chat_llm_answer($message, $GLOBALS['SPP_CHAT_GENERAL_HISTORY'] ?? [])) {
-        return $out('🤖 ' . $llm, 'llm');
-    }
-
-    // Unrelated / out-of-domain questions: decline and prompt for a new valid question
-    return $out("⚠️ **I cannot answer that question as it is not related to this system.**\n\n"
-        . "I am your **AI Academic Assistant**, and I can only help with questions related to your courses, marks, and academic performance:\n"
-        . "• Your **problematic course** and **risk level**\n"
-        . "• **Why** a prediction was made (key performance drivers)\n"
-        . "• Your **predicted final mark** and grades\n"
-        . "• **What-if simulations** (e.g. *\"What if I score 80 in projects?\"*)\n"
-        . "• **Study and exam tips for each subject** (NLP, ML, AI, OOP, OS, Algorithms, etc.)\n"
-        . "• Your **assessment marks**, **attendance**, **lecturer**, and **advisor** info\n\n"
-        . "👉 **Please enter a new question related to your courses or performance.**", 'unrelated');
+    return chat_flow_decline();
 }

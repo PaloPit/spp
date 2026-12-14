@@ -49,6 +49,26 @@ function chat_store(int $uid, string $sender, string $content, ?string $intent =
     }
 }
 
+// Conversation controls are based on the authenticated student's latest bot reply.
+function chat_latest_bot(int $uid, string $sid): array
+{
+    $st = db()->prepare("SELECT intent, course_code FROM chat_messages WHERE user_id = ? AND session_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
+    $st->execute([$uid, $sid]);
+    return $st->fetch() ?: [];
+}
+
+function chat_fresh_session(array $user, int $uid): array
+{
+    $_SESSION['chat_session_id'] = 'sess_' . bin2hex(random_bytes(8));
+    $sid = $_SESSION['chat_session_id'];
+    $greeting = chat_greeting($user, chat_record($user));
+    chat_store($uid, 'bot', $greeting, 'greeting', null, $sid);
+    $st = db()->prepare('SELECT id, sender, content, created_at FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id ASC');
+    $st->execute([$uid, $sid]);
+    return ['ok' => true, 'session_id' => $sid, 'is_current' => true, 'intent' => 'greeting',
+        'messages' => array_map(fn($r) => ['id' => (int) $r['id'], 'sender' => $r['sender'], 'content' => $r['content'], 'at' => $r['created_at']], $st->fetchAll())];
+}
+
 // ---------------- GET REQUESTS ----------------
 if (!is_post()) {
     $action = $_GET['action'] ?? '';
@@ -106,9 +126,9 @@ if (!is_post()) {
     // View a specific past session
     $requestedSession = trim((string) ($_GET['session_id'] ?? ''));
     if ($requestedSession !== '') {
-        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id ASC LIMIT 100');
+        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id DESC LIMIT 100');
         $st->execute([$uid, $requestedSession]);
-        $rows = $st->fetchAll();
+        $rows = array_reverse($st->fetchAll());
         api_out([
             'ok'         => true,
             'session_id' => $requestedSession,
@@ -124,9 +144,9 @@ if (!is_post()) {
 
     // Default: Return messages for the current active login session (starts brand new on login)
     try {
-        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id ASC LIMIT 100');
+        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id DESC LIMIT 100');
         $st->execute([$uid, $currentSessionId]);
-        $rows = $st->fetchAll();
+        $rows = array_reverse($st->fetchAll());
     } catch (Throwable $e) {
         $rows = [];
     }
@@ -134,15 +154,16 @@ if (!is_post()) {
     // If new login session, initialize with fresh personalised greeting
     if (!$rows) {
         chat_store($uid, 'bot', chat_greeting($user, chat_record($user)), 'greeting', null, $currentSessionId);
-        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id ASC LIMIT 100');
+        $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id DESC LIMIT 100');
         $st->execute([$uid, $currentSessionId]);
-        $rows = $st->fetchAll();
+        $rows = array_reverse($st->fetchAll());
     }
 
     api_out([
         'ok'         => true,
         'session_id' => $currentSessionId,
         'is_current' => true,
+        'intent' => chat_latest_bot($uid, $currentSessionId)['intent'] ?? 'greeting',
         'messages'   => array_map(fn($r) => [
             'id'      => (int) $r['id'],
             'sender'  => $r['sender'],
@@ -158,23 +179,7 @@ $action = $body['action'] ?? '';
 
 // Start a new chat session manually
 if ($action === 'new_chat') {
-    $_SESSION['chat_session_id'] = 'sess_' . bin2hex(random_bytes(8));
-    $currentSessionId = $_SESSION['chat_session_id'];
-    chat_store($uid, 'bot', chat_greeting($user, chat_record($user)), 'greeting', null, $currentSessionId);
-    $st = db()->prepare('SELECT id, sender, content, created_at, session_id FROM chat_messages WHERE user_id = ? AND session_id = ? ORDER BY id ASC LIMIT 100');
-    $st->execute([$uid, $currentSessionId]);
-    $rows = $st->fetchAll();
-    api_out([
-        'ok'         => true,
-        'session_id' => $currentSessionId,
-        'is_current' => true,
-        'messages'   => array_map(fn($r) => [
-            'id'      => (int) $r['id'],
-            'sender'  => $r['sender'],
-            'content' => $r['content'],
-            'at'      => $r['created_at'],
-        ], $rows),
-    ]);
+    api_out(chat_fresh_session($user, $uid));
 }
 
 // Switch active session to a past one
@@ -213,17 +218,33 @@ if ((int) $st->fetchColumn() >= 20) {
     api_error('You are sending messages too quickly. Please wait a moment.', 429);
 }
 
-// the course the bot talked about last in this session, so follow-ups stay contextual
-$st = db()->prepare("SELECT course_code FROM chat_messages WHERE user_id = ? AND session_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
-$st->execute([$uid, $currentSessionId]);
-$last = $st->fetchColumn() ?: null;
+// Control replies are scoped to the latest bot message in this active session.
+$previous = chat_latest_bot($uid, $currentSessionId);
+$last = $previous['course_code'] ?? null;
+$previousIntent = $previous['intent'] ?? null;
+$choice = chat_flow_choice($previousIntent, $message);
+if ($choice === 'ended') {
+    api_out(['ok' => true, 'reply' => 'This conversation has ended. Select New to start a fresh chat.', 'intent' => 'chat_ended', 'session_id' => $currentSessionId]);
+}
+if ($choice === 'fresh') {
+    chat_store($uid, 'user', $message, null, null, $currentSessionId);
+    chat_store($uid, 'bot', 'Starting a fresh conversation. Your previous chat remains in History.', 'chat_ended', null, $currentSessionId);
+    api_out(chat_fresh_session($user, $uid));
+}
+if ($choice === 'end') {
+    $result = ['reply' => 'Thank you for using the Student Performance Prediction system. This chat has ended. Good luck with your studies! Select New if you need help again.', 'intent' => 'chat_ended', 'course' => null];
+} elseif ($choice === 'ask_choice') {
+    $result = ['reply' => 'Would you like to continue in a new chat? Please choose Yes or No.', 'intent' => 'unrelated', 'course' => null];
+} elseif ($choice === 'enroll' || $choice === 'skip_enroll') {
+    $result = ['reply' => $choice === 'enroll' ? 'Open Enroll Course, choose the subject and class, then confirm your enrollment.' : 'No problem. You can ask about another subject or your academic performance.', 'intent' => $choice === 'enroll' ? 'enrollment_open' : 'enrollment_declined', 'course' => $last];
+}
 
 // Do not forward stored conversation history to external LLM providers.
 // Academic context may be shared automatically only after server-side authorization.
 $llmConfig = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
 $academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
     && ($llmConfig['academic_context_automatic_authorized'] ?? false) === true;
-$result = chat_reply($user, $message, chat_record($user), $last, $academicAuthorized);
+$result = $result ?? chat_reply($user, $message, chat_record($user), $last, $academicAuthorized);
 chat_store($uid, 'user', $message, null, null, $currentSessionId);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course'], $currentSessionId);
 

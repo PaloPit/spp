@@ -111,6 +111,28 @@ let chatLoaded = false;
 let chatBusy = false;
 let activeSessionId = null;
 let viewingPastSession = false;
+let chatFlowIntent = null;
+
+function setChatFlow(intent) {
+  chatFlowIntent = intent || null;
+  $('chat-flow-actions')?.remove();
+  const ended = chatFlowIntent === 'chat_ended';
+  $('chat-input').disabled = ended;
+  $('chat-send').disabled = chatBusy || ended;
+  if (!['unrelated', 'subject_unenrolled'].includes(chatFlowIntent)) return;
+  const actions = document.createElement('div');
+  actions.id = 'chat-flow-actions';
+  actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
+  for (const [label, value] of (chatFlowIntent === 'unrelated' ? [['Yes, new chat','Yes'], ['No, end chat','No']] : [['Yes, enroll','Yes'], ['No, thanks','No']])) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn btn-primary btn-sm'; btn.textContent = label;
+    btn.onclick = () => sendChatMsg(value);
+    actions.appendChild(btn);
+  }
+  $('chat-messages').appendChild(actions);
+  $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
+}
+
 
 function openChatFromSidebar() {
   if (!chatOpen) {
@@ -156,6 +178,7 @@ async function loadChat() {
     activeSessionId = d.session_id;
     d.messages.forEach(m => m.sender === 'user' ? appendUserMsg(m.content) : appendBotMsg(m.content));
     chatLoaded = true;
+    setChatFlow(d.intent);
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
@@ -249,6 +272,8 @@ async function deleteAllChatHistory() {
 }
 
 async function viewPastSession(sessionId, title) {
+  if (chatBusy) return;
+  setChatFlow(null);
   toggleChatHistory(false);
   const box = $('chat-messages');
   box.innerHTML = '';
@@ -267,6 +292,8 @@ async function viewPastSession(sessionId, title) {
 }
 
 async function startNewChat() {
+  if (chatBusy) return;
+  setChatFlow(null);
   toggleChatHistory(false);
   const box = $('chat-messages');
   box.innerHTML = '';
@@ -279,6 +306,7 @@ async function startNewChat() {
     activeSessionId = d.session_id;
     d.messages.forEach(m => m.sender === 'user' ? appendUserMsg(m.content) : appendBotMsg(m.content));
     chatLoaded = true;
+    setChatFlow(d.intent);
     setTimeout(() => {
       const input = $('chat-input');
       if (input) input.focus();
@@ -342,7 +370,7 @@ function sendChat() {
 }
 
 async function sendChatMsg(msg) {
-  if (chatBusy) return;
+  if (chatBusy || (chatFlowIntent === 'chat_ended' && !viewingPastSession)) return;
   // If user sends a message while reviewing an archived past session, resume current chat
   if (viewingPastSession) {
     hideSessionBanner();
@@ -350,7 +378,9 @@ async function sendChatMsg(msg) {
     await loadChat();
   }
   if (!chatLoaded) await loadChat();
+  if (chatFlowIntent === 'chat_ended') return;
   chatBusy = true;
+  $('chat-flow-actions')?.remove();
   $('chat-send').disabled = true;
   appendUserMsg(msg);
   const typingId = appendTyping();
@@ -360,14 +390,25 @@ async function sendChatMsg(msg) {
     const wait = 450 - (Date.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     removeTyping(typingId);
-    appendBotMsg(d.reply);
+    if (Array.isArray(d.messages)) {
+      $('chat-messages').innerHTML = '';
+      d.messages.forEach(m => m.sender === 'user' ? appendUserMsg(m.content) : appendBotMsg(m.content));
+    } else {
+      appendBotMsg(d.reply);
+    }
     if (d.session_id) activeSessionId = d.session_id;
+    setChatFlow(d.intent);
+    if (d.intent === 'enrollment_open') {
+      toggleChat(false);
+      showView('enroll');
+    }
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
+    setChatFlow(chatFlowIntent);
   } finally {
     chatBusy = false;
-    $('chat-send').disabled = false;
+    $('chat-send').disabled = chatFlowIntent === 'chat_ended';
   }
 }
 
