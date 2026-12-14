@@ -67,11 +67,19 @@ function chat_flow_subject(string $q, array $catalogue): ?array
         'summary' => 'No detailed subject overview is available in the system yet.', 'topics' => [], 'study_tips' => [], 'exam_tips' => []];
 }
 
+/** Recognize final-exam score targets consistently before FAQ and scope checks. */
+function chat_final_target_request(string $q): bool
+{
+    return chat_has($q, 'final exam', 'final assessment', 'on the final', 'in the final', 'for the final')
+        && chat_has($q, 'need', 'required', 'to pass', 'pass', 'get a', 'achieve', 'reach', 'target', 'minimum');
+}
+
 function chat_flow_related(string $q): bool
 {
     // Conservative local scope gate. Explicit academic anchors or short conversational
     // controls are required; generic words such as why, explain, help and tips are not enough.
-    return (bool) preg_match('/\b(?:academic|coursework|assessment[s]?|mid[ -]?term|assignment[s]?|quiz(?:zes)?|participation|attendance|lecturer[s]?|advisor[s]?|enroll(?:ed|ment)?|enrol(?:led|ment)?|semester|cgpa|gpa|predicted (?:mark|grade|final|risk)|prediction model|student performance|risk level|my (?:risk|grade[s]?|mark[s]?|score[s]?|result[s]?|performance|course[s]?|subject[s]?|status)|final (?:exam|mark|grade|result)|problematic (?:course|subject)|study (?:plan|tips|guide)|each subject|all subjects|enrolled subjects|grade weightage|pass or fail|will i pass|can i pass|model[- ]based|random forest|ridge regression)\b/u', $q)
+    return chat_final_target_request($q)
+        || (bool) preg_match('/\b(?:academic|coursework|assessment[s]?|mid[ -]?term|assignment[s]?|quiz(?:zes)?|participation|attendance|lecturer[s]?|advisor[s]?|enroll(?:ed|ment)?|enrol(?:led|ment)?|semester|cgpa|gpa|predicted (?:mark|grade|final|risk)|prediction model|student performance|risk level|my (?:risk|grade[s]?|mark[s]?|score[s]?|result[s]?|performance|course[s]?|subject[s]?|status)|final (?:exam|mark|grade|result)|problematic (?:course|subject)|study (?:plan|tips|guide)|each subject|all subjects|enrolled subjects|grade weightage|pass or fail|will i pass|can i pass|model[- ]based|random forest|ridge regression)\b/u', $q)
         || (chat_has($q, 'what if', 'suppose') && chat_word($q, 'projects', 'project', 'midterm', 'assignments', 'quizzes', 'participation'))
         || (bool) preg_match('/^(?:hi|hello|hey|hai|salam|help|menu|thanks|thank you|bye|goodbye|who are you|what can you do|how can i improve|why this prediction|how am i doing|what is my risk|which assessment should i improve first|how accurate is the prediction|bagaimana saya boleh meningkatkan prestasi akademik saya)[ ?.!,]*$/u', $q);
 }
@@ -103,7 +111,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     }
     // Known project facts take priority over ambiguous aliases such as "AI".
     if (!$sub || preg_match('/\b(?:this system|this website|prediction model|model accuracy|random forest|ridge regression|ai academic assistant|student performance prediction)\b/u', $q)) {
-        if ($faq = chat_faq_answer($message)) return ['reply' => $faq, 'intent' => 'faq', 'course' => null];
+        if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) return ['reply' => $faq, 'intent' => 'faq', 'course' => null];
         if (preg_match('/\b(?:this system|this website|prediction model|model accuracy|ai academic assistant|student performance prediction|random forest|ridge regression)\b/u', $q)) $sub = null;
     }
     if (preg_match('/\b(?:who benefits|who can use|who is this (?:system|website) for)\b/u', $q) && chat_has($q, 'system', 'website', 'project')) {
@@ -127,7 +135,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         if (preg_match('/\b(?:improve|improvement|recommendations?|study plan|priorit(?:y|ies))\b/u', $q) && !chat_has($q, 'what if', 'suppose')) {
             return chat_model_plan_reply(RiskModel::active(), $enrolled, $authorized);
         }
-        if (chat_has($q, 'what if', 'suppose') || (chat_has($q, 'final exam', 'on the final', 'in the final') && chat_has($q, 'need', 'pass', 'target'))) {
+        if (chat_has($q, 'what if', 'suppose') || chat_final_target_request($q)) {
             // Use a single-course record to ensure the existing calculation cannot select a different course.
             $scoped = $rec; $scoped['courses'] = [$enrolled]; $scoped['pending'] = [];
             return chat_reply_local($user, $message, $scoped, $enrolled['code'], $authorized);

@@ -571,7 +571,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
     }
 
     // your own questions and answers (includes/faq.json), no AI
-    if ($faq = chat_faq_answer($message)) {
+    if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) {
         return $out($faq, 'faq');
     }
 
@@ -604,8 +604,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
     // 5. required final mark: "what do I need in the final to pass/get a B?"
     // This is deliberately calculated from the same weights used by the model,
     // rather than from the model's predicted mark.
-    if (chat_has($q, 'final exam', 'final assessment', 'on the final', 'in the final')
-        && chat_has($q, 'need', 'required', 'to pass', 'pass', 'get a', 'achieve', 'reach', 'target')) {
+    if (chat_final_target_request($q)) {
         if (!$hasData || !$co) {
             return $out($noData, 'required_final');
         }
