@@ -121,11 +121,11 @@ function setChatFlow(intent, choices = []) {
   const ended = chatFlowIntent === 'chat_ended';
   $('chat-input').disabled = ended;
   $('chat-send').disabled = chatBusy || ended;
-  if (!['unrelated', 'subject_unenrolled', 'model_plan_select'].includes(chatFlowIntent)) return;
+  if (!['unrelated', 'subject_unenrolled', 'model_plan_select', 'risk_subject_select'].includes(chatFlowIntent)) return;
   const actions = document.createElement('div');
   actions.id = 'chat-flow-actions';
   actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
-  const options = chatFlowIntent === 'model_plan_select'
+  const options = ['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent)
     ? [...chatFlowChoices.map(c => [c.label, c.code]), ['Cancel', 'Cancel']]
     : chatFlowIntent === 'unrelated' ? [['Yes, new chat','Yes'], ['No, end chat','No']] : [['Yes, enroll','Yes'], ['No, thanks','No']];
   for (const [label, value] of options) {

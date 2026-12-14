@@ -111,21 +111,22 @@ function chat_plan_choices(?array $rec): array
     return $choices;
 }
 
-function chat_plan_prompt(?array $rec, string $prefix = ''): array
+function chat_plan_prompt(?array $rec, string $prefix = '', bool $forRisk = false): array
 {
     $choices = chat_plan_choices($rec);
-    if (!$choices) return ['reply' => '📚 You have no enrolled subjects this semester. Please use Enroll Course first.', 'intent' => 'model_plan', 'course' => null];
-    $reply = $prefix . "📚 **Which subject would you like a study plan for?**\n\n"
+    if (!$choices) return ['reply' => '📚 You have no enrolled subjects this semester. Please use Enroll Course first.', 'intent' => $forRisk ? 'risk' : 'model_plan', 'course' => null];
+    $heading = $forRisk ? '📚 **Which subject would you like to check your risk level for?**' : '📚 **Which subject would you like a study plan for?**';
+    $reply = $prefix . $heading . "\n\n"
         . implode("\n", array_map(fn($c) => '• ' . $c['label'], $choices))
         . "\n\nSelect a subject below or type its subject code.";
-    return ['reply' => $reply, 'intent' => 'model_plan_select', 'course' => null, 'choices' => $choices];
+    return ['reply' => $reply, 'intent' => $forRisk ? 'risk_subject_select' : 'model_plan_select', 'course' => null, 'choices' => $choices];
 }
 
-function chat_plan_select(?array $rec, string $q, bool $authorized): array
+function chat_plan_select(?array $rec, string $q, bool $authorized, bool $forRisk = false): array
 {
     $q = trim($q, " ?!.\t\n");
     if (in_array($q, ['cancel', 'no', 'never mind'], true)) {
-        return ['reply' => 'No problem! Ask me whenever you need help with your studies.', 'intent' => 'model_plan_cancelled', 'course' => null];
+        return ['reply' => 'No problem! Ask me whenever you need help with your studies.', 'intent' => $forRisk ? 'risk_subject_cancelled' : 'model_plan_cancelled', 'course' => null];
     }
     $matches = [];
     foreach (chat_plan_subjects($rec) as $code => $item) {
@@ -135,11 +136,30 @@ function chat_plan_select(?array $rec, string $q, bool $authorized): array
             $matches[] = $item;
         }
     }
-    if (count($matches) !== 1) return chat_plan_prompt($rec, "Please choose one of your enrolled subjects.\n\n");
+    if (count($matches) !== 1) return chat_plan_prompt($rec, "Please choose one of your enrolled subjects.\n\n", $forRisk);
     $item = $matches[0];
     $course = $item['course'];
     if ($item['pending']) {
-        return chat_plan_prompt($rec, '⏳ **' . chat_label($course) . "**: Your lecturer has not entered your coursework marks yet. I can prepare your personalised study plan once they are available.\n\n");
+        $pendingMessage = $forRisk ? 'I can show your predicted risk once they are available.' : 'I can prepare your personalised study plan once they are available.';
+        return chat_plan_prompt($rec, '⏳ **' . chat_label($course) . "**: Your lecturer has not entered your coursework marks yet. " . $pendingMessage . "\n\n", $forRisk);
+    }
+    if ($forRisk) {
+        // Use this course's existing Random Forest prediction from rec_build(), not
+        // the student's overall/worst-course risk. No LLM request is needed.
+        $risk = $course['risk'];
+        $advice = [
+            'High Risk' => 'Please speak with your lecturer or academic advisor about how to improve.',
+            'Medium Risk' => 'Focus on the areas where you can still improve your marks.',
+            'Low Risk' => 'You are on track. Keep up your study routine.',
+        ];
+        $reply = '📚 **' . chat_label($course) . "**\n\n"
+            . '🚦 **Predicted risk level:** ' . (CHAT_RISK_ICON[$risk] ?? '') . ' **' . $risk . "**\n\n"
+            . "📊 **Chances of each risk level:**\n"
+            . '• 🔴 High Risk: ' . chat_pct($course['probs']['High Risk']) . "\n"
+            . '• 🟡 Medium Risk: ' . chat_pct($course['probs']['Medium Risk']) . "\n"
+            . '• 🟢 Low Risk: ' . chat_pct($course['probs']['Low Risk']) . "\n\n"
+            . '💡 ' . ($advice[$risk] ?? 'Ask your lecturer about your progress.');
+        return ['reply' => $reply, 'intent' => 'risk', 'course' => $course['code']];
     }
     return chat_model_plan_reply(RiskModel::active(), $course, $authorized);
 }
@@ -166,9 +186,13 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     if (in_array($planQuestion, ['model-based study plan', 'model based study plan', 'study plan', 'create a study plan based on my performance'], true)) {
         return chat_plan_prompt($rec);
     }
+    // The risk shortcut must ask which subject, even with an existing course context.
+    if (in_array($planQuestion, ['my risk level', 'what is my risk level', 'what is my risk', 'risk level', 'show my risk level', "what's my risk level"], true)) {
+        return chat_plan_prompt($rec, '', true);
+    }
     // A selection is resolved only against fresh, authenticated enrollment records.
     // Other explicit academic requests can leave the selector and use normal routing.
-    if ($previousIntent === 'model_plan_select') {
+    if (in_array($previousIntent, ['model_plan_select', 'risk_subject_select'], true)) {
         $isSubjectChoice = false;
         foreach (chat_plan_subjects($rec) as $item) {
             if (in_array($planQuestion, [chat_normalise($item['course']['name']), chat_normalise(chat_label($item['course']))], true)) {
@@ -176,7 +200,10 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
                 break;
             }
         }
-        if ($isSubjectChoice || !chat_flow_related($q)) return chat_plan_select($rec, $q, $authorized);
+        if ($isSubjectChoice || !chat_flow_related($q)
+            || preg_match('/^[a-z]{4}\s*\d{4}$/i', $planQuestion)) {
+            return chat_plan_select($rec, $q, $authorized, $previousIntent === 'risk_subject_select');
+        }
     }
     preg_match_all('/\b[a-z]{4}\s*\d{4}\b/i', $q, $codeMentions);
     if (count(array_unique(array_map(fn($x) => preg_replace('/\s+/', '', $x), $codeMentions[0]))) > 1) {

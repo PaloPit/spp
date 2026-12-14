@@ -165,7 +165,7 @@ if (!is_post()) {
         'session_id' => $currentSessionId,
         'is_current' => true,
         'intent' => $intent,
-        'choices' => $intent === 'model_plan_select' ? chat_plan_choices(chat_record($user)) : [],
+        'choices' => in_array($intent, ['model_plan_select', 'risk_subject_select'], true) ? chat_plan_choices(chat_record($user)) : [],
         'messages'   => array_map(fn($r) => [
             'id'      => (int) $r['id'],
             'sender'  => $r['sender'],
