@@ -605,29 +605,53 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
     // This is deliberately calculated from the same weights used by the model,
     // rather than from the model's predicted mark.
     if (chat_final_target_request($q)) {
-        if (!$hasData || !$co) {
-            return $out($noData, 'required_final');
-        }
         $target = 60.0; // D is the minimum passing cutoff in this system.
-        $targetLabel = 'pass (60)';
+        $targetLabel = 'pass (60/100)';
         if (preg_match('/\b(?:get|achieve|reach|target|grade)\s+(?:an?\s+)?([abcdf])\b/u', $q, $m)) {
             $grade = strtoupper($m[1]);
             $cutoffs = ['A' => 90.0, 'B' => 80.0, 'C' => 70.0, 'D' => 60.0, 'F' => 0.0];
             $target = $cutoffs[$grade];
-            $targetLabel = "grade $grade ($target)";
+            $targetLabel = "grade $grade ($target/100)";
         }
-        $need = chat_required_final($co, $model, $target);
-        if ($need['needed'] <= 0) {
-            $answer = "You have already secured enough coursework for **$targetLabel** in " . chat_label($co) . ". "
-                . "Your recorded coursework contributes **{$need['coursework']} / 75** marks before the final exam.";
-        } elseif ($need['needed'] > 100) {
-            $answer = "Even a 100% final would give you about **{$need['maximum']} / 100** in " . chat_label($co) . ", so **$targetLabel** is no longer mathematically reachable from the recorded marks. "
-                . "Please speak with your lecturer or advisor about your options.";
-        } else {
-            $answer = "For **$targetLabel** in " . chat_label($co) . ", you need about **{$need['needed']}%** in the final exam. "
-                . "Your recorded coursework contributes **{$need['coursework']} / 75** marks, and the final is worth 25%.";
+
+        // A general target question covers all current enrollments, not the worst
+        // course or the last course in chat history. Named-course routing still
+        // passes a single-course record here.
+        $semester = (string) ($GLOBALS['SPP_CONFIG']['default_semester'] ?? '2026/1');
+        $courses = array_values(array_filter($rec['courses'] ?? [], fn($c) => $c['semester'] === $semester));
+        $pending = array_values(array_filter($pendingList, fn($c) => $c['semester'] === $semester));
+        $selected = $named ?? (preg_match('/\b(?:this|that|its|it)\b/u', $q) ? $ctx : null);
+        if ($selected) {
+            $courses = array_values(array_filter($courses, fn($c) => strcasecmp($c['code'], $selected['code']) === 0));
+            $pending = [];
         }
-        return $out("🎯 **Final-exam target**\n\n$answer\n\nThis is a calculation, not a guarantee: check the official grading rules and aim a little higher for a safety margin.", 'required_final', $co);
+        if (!$courses && !$pending) {
+            return $out("📚 You are not enrolled in any matching subject for Semester $semester. Use **Enroll Course** to view available subjects.", 'required_final');
+        }
+
+        $sections = [];
+        foreach ($courses as $course) {
+            $need = chat_required_final($course, $model, $target);
+            $answer = '📚 **' . chat_label($course) . "**\n";
+            $answer .= "📊 Current coursework: **{$need['coursework']} / 75**\n";
+            if ($need['needed'] <= 0) {
+                $answer .= "✅ Final-exam target: **0%** for $targetLabel. You have already secured enough coursework marks for this target.";
+            } elseif ($need['needed'] > 100) {
+                $answer .= "⚠️ Even a 100% final would give you about **{$need['maximum']} / 100**, so **$targetLabel** is no longer mathematically reachable from the recorded marks. Please speak with your lecturer or advisor about your options.";
+            } else {
+                $answer .= "🎯 Final-exam target: **{$need['needed']}%**.";
+            }
+            if (isset($course['final'])) {
+                $answer .= "\n📝 Recorded final-exam score: **" . chat_fmt((float) $course['final']) . "%**.";
+            }
+            $sections[] = $answer;
+        }
+        foreach ($pending as $course) {
+            $sections[] = '📚 **' . chat_label($course) . "**\n⏳ Your coursework marks are not available yet. I can calculate your final-exam target once your lecturer enters them.";
+        }
+        $heading = "🎯 **Final-exam targets — Semester $semester**\n\nThe final exam is worth 25% of your grade. Target: **$targetLabel**.";
+        $single = count($courses) === 1 && !$pending ? $courses[0] : null;
+        return $out($heading . "\n\n" . implode("\n\n", $sections), 'required_final', $single);
     }
 
     // 5a. what-if: "what if I score 80 in projects?"
