@@ -47,36 +47,36 @@ function chat_model_plan_reply(RiskModel $model, array $course, bool $academicAu
     $plan = chat_model_plan($model, $course);
     $base = $plan['baseline'];
     $reply = '🎯 **Your study plan for ' . chat_label($course) . "**\n\n"
-        . 'Current risk level: **' . $base['risk'] . '**. Estimated final mark: **' . chat_fmt($base['predictedTotal']) . "/100**.\n\n";
+        . '🚦 **Current risk level:** ' . (CHAT_RISK_ICON[$base['risk']] ?? '') . ' ' . $base['risk'] . "\n"
+        . '📊 **Estimated final mark:** ' . chat_fmt($base['predictedTotal']) . "/100\n\n";
     if ($plan['priorities']) {
-        $reply .= "**What should you focus on first?**\n\n"
-            . "Based on your current results, these are the areas worth working on first.\n\n";
+        $reply .= "📚 **What should you focus on first?**\n\n"
+            . "Based on your current results, try these individual score targets.\n\n";
     }
     foreach ($plan['priorities'] as $i => $item) {
         $key = $item['key'];
-        $reply .= ($i + 1) . '. **' . CHAT_LABELS[$key] . '** — Aim to improve from '
+        $reply .= ($i + 1) . '. ' . CHAT_ICONS[$key] . ' **' . CHAT_LABELS[$key] . '**' . "\n"
+            . '   🎯 Aim to improve from '
             . chat_fmt($item['from']) . '% to ' . chat_fmt($item['to']) . "%.\n"
-            . '   ' . CHAT_TIPS[$key] . "\n";
+            . '   💡 ' . CHAT_TIPS[$key] . "\n";
         if ($item['risk_drop'] > 0) {
-            $reply .= "   This could lower your chance of being at high risk.\n";
+            $reply .= "   🛡️ This could lower your chance of being at high risk.\n";
         }
         if ($item['mark_gain'] > 0) {
-            $reply .= '   Your estimated final mark could increase by about ' . chat_fmt($item['mark_gain']) . " marks out of 100.\n";
+            $reply .= '   📈 Your estimated final mark could increase by about ' . chat_fmt($item['mark_gain']) . " marks out of 100.\n";
         }
         $reply .= "\n";
     }
     if (!$plan['priorities']) {
-        $reply .= "I could not find a clear improvement target from the scores I checked. Ask your lecturer what you can work on next.\n\n";
+        $reply .= "💡 I could not find a clear improvement target from the scores I checked. Ask your lecturer what you can work on next.\n\n";
     }
-    $reply .= "These are possible results if you improve each score on its own, not guaranteed marks. If a mark has already been recorded, ask your lecturer what you can still improve.";
     // Only the supplementary explanation is external. The plan is always produced locally.
     if ($academicAuthorized && !empty($plan['priorities'])) {
         $explanation = chat_llm_model_explanation(chat_model_context($plan));
         if ($explanation !== null) {
-            $reply .= "\n\n🤖 **A little advice:** " . $explanation;
+            $reply = rtrim($reply) . "\n\n🤖 **A little advice:** " . $explanation;
             return ['reply' => $reply, 'intent' => 'model_plan_llm', 'course' => $course['code']];
         }
-        $reply .= "\n\nYou can still follow the study plan above even if extra AI advice is unavailable.";
     }
-    return ['reply' => $reply, 'intent' => 'model_plan', 'course' => $course['code']];
+    return ['reply' => rtrim($reply), 'intent' => 'model_plan', 'course' => $course['code']];
 }

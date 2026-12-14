@@ -220,7 +220,7 @@ function chat_llm_model_explanation(array $context): ?string
         . 'Use short sentences and practical actions. Avoid technical terms such as probability, regression, simulation, and percentage points. '
         . 'Use only the supplied assessment priorities in their given order and approved tips. '
         . 'Do not add priorities, numerical claims, predictions, grades or new recommendations. '
-        . 'State that model estimates are not guarantees. Do not claim causal effects. No markdown links.';
+        . 'Use tentative wording for possible improvements. Do not append a separate disclaimer or claim causal effects. No markdown links.';
     $messages = [['role' => 'system', 'content' => $system],
         ['role' => 'user', 'content' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]];
     try {
