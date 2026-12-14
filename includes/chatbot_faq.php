@@ -15,7 +15,13 @@ function chat_faq_answer(string $message): ?string
     $user = chat_faq_words($message);
     // questions about the student's own record are left to the existing chatbot rules
     $personal = preg_match('/\b(my|mine|am i|i am)\b/i', $message) && !preg_match('/awaiting marks/i', $message);
-    if (!$user || $personal) {
+    // Short prediction requests are personal even without the word "my".
+    // Keep methodology questions (e.g. "How is the predicted final mark calculated?") in the FAQ.
+    $request = strtolower(trim($message));
+    $request = preg_replace('/^[^a-z0-9]+|[^a-z0-9]+$/u', '', $request) ?? $request;
+    $request = preg_replace('/\s+/u', ' ', $request) ?? $request;
+    $predictionRequest = preg_match('/^(?:(?:what is|what\'s|show me|tell me) )?(?:the |my )?(?:predicted final mark|predicted mark|predicted final grade|predicted grade|final mark|final grade)$/', $request);
+    if (!$user || $personal || $predictionRequest) {
         return null;
     }
     $items = json_decode((string) @file_get_contents(__DIR__ . '/faq.json'), true) ?: [];
