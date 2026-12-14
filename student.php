@@ -154,7 +154,7 @@ $user = require_role('student');
   <div class="chat-suggestions" id="chat-suggestions">
     <span class="suggestion-chip" onclick="sendSuggestion(this)">📊 My risk level?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">⚠️ What is my problematic course?</span>
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">🎯 Predicted final mark?</span>
+    <span class="suggestion-chip" onclick="sendSuggestion(this)">🎯 My predicted final mark?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">🧮 What do I need on the final to pass?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</span>
   </div>
