@@ -161,7 +161,7 @@ $user = require_role('student');
   </div>
   <?php if (($SPP_CONFIG['chatbot_llm']['academic_context_enabled'] ?? false) === true): ?>
   <label style="padding:0.5rem 1rem;font-size:0.78rem;display:block">
-    <input type="checkbox" id="chat-academic-consent" /> Allow OpenRouter and its model provider to receive my derived risk category and assessment priorities for an AI explanation (no exact marks or identifiers). Optional, for the next message only.
+    <input type="checkbox" id="chat-academic-consent" /> Allow Ollama Cloud  and its model provider to receive my derived risk category and assessment priorities for an AI explanation (no exact marks or identifiers). Optional, for the next message only.
   </label>
   <?php endif; ?>
   <div class="chat-input-row">
