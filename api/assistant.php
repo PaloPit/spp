@@ -218,39 +218,8 @@ $st = db()->prepare("SELECT course_code FROM chat_messages WHERE user_id = ? AND
 $st->execute([$uid, $currentSessionId]);
 $last = $st->fetchColumn() ?: null;
 
-// Supply only previous general-knowledge turns to the optional LLM. Student-
-// specific answers (marks, risk, attendance, lecturers, etc.) never leave the
-// server, even when an external provider is enabled.
-$generalIntents = ['kb_', 'llm', 'smalltalk', 'calc', 'time'];
-$st = db()->prepare("SELECT sender, content, intent FROM chat_messages
-    WHERE user_id = ? AND session_id = ?
-    ORDER BY id DESC LIMIT 20");
-$st->execute([$uid, $currentSessionId]);
-$generalHistory = [];
-$pendingGeneralQuestion = null;
-foreach (array_reverse($st->fetchAll()) as $turn) {
-    $intent = (string) ($turn['intent'] ?? '');
-    if ($turn['sender'] === 'user') {
-        $pendingGeneralQuestion = (string) $turn['content'];
-        continue;
-    }
-    foreach ($generalIntents as $prefix) {
-        if ($intent === $prefix || str_starts_with($intent, $prefix)) {
-            if ($pendingGeneralQuestion !== null) {
-                $generalHistory[] = ['role' => 'user', 'content' => $pendingGeneralQuestion];
-            }
-            $generalHistory[] = [
-                'role' => 'assistant',
-                'content' => (string) $turn['content'],
-            ];
-            break;
-        }
-    }
-    $pendingGeneralQuestion = null;
-}
-$GLOBALS['SPP_CHAT_GENERAL_HISTORY'] = $generalHistory;
-
-$result = chat_reply($user, $message, chat_record($user), $last);
+// Do not forward stored conversation history to external LLM providers.
+$result = chat_reply($user, $message, chat_record($user), $last, ($body['academic_context_consent'] ?? false) === true);
 chat_store($uid, 'user', $message, null, null, $currentSessionId);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course'], $currentSessionId);
 

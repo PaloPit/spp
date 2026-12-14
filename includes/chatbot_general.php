@@ -190,7 +190,6 @@ function chat_llm_answer(string $question, array $history = []): ?string
         . 'If the student seems in distress, be kind and point them to their advisor, '
         . 'Befrienders KL 03-7627 2929, or 999 in an emergency. '
         . 'Facts: ' . $facts;
-    $ch = curl_init((string) $cfg['url']);
     // Keep the prompt small and exclude any accidental non-text values. The API
     // endpoint only calls this function after all student-specific intents have
     // been handled; $history is limited to general-knowledge turns by the caller.
@@ -206,6 +205,36 @@ function chat_llm_answer(string $question, array $history = []): ?string
     }
     $messages[] = ['role' => 'user', 'content' => mb_substr($question, 0, 500)];
 
+    return chat_llm_request($cfg, $provider, $system, $messages);
+}
+
+/** Only fixed, derived context is supplied to this route, never the original question/history. */
+function chat_llm_model_explanation(array $context): ?string
+{
+    $cfg = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
+    if (($cfg['academic_context_enabled'] ?? false) !== true || empty($cfg['api_key']) || !function_exists('curl_init')) {
+        return null;
+    }
+    $provider = strtolower((string) ($cfg['provider'] ?? 'anthropic'));
+    $system = 'Explain the supplied model-based academic plan in simple English in at most 90 words. '
+        . 'Use only the supplied assessment priorities in their given order and approved tips. '
+        . 'Do not add priorities, numerical claims, predictions, grades or new recommendations. '
+        . 'State that model estimates are not guarantees. Do not claim causal effects. No markdown links.';
+    $messages = [['role' => 'system', 'content' => $system],
+        ['role' => 'user', 'content' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]];
+    try {
+        $text = chat_llm_request($cfg, $provider, $system, $messages);
+        // Reject numerical claims and links; the authoritative recommendations are always local.
+        return $text !== null && !preg_match('/[0-9]|https?:|www\./i', $text) ? $text : null;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function chat_llm_request(array $cfg, string $provider, string $system, array $messages): ?string
+{
+    $ch = curl_init((string) $cfg['url']);
+    if ($ch === false) return null;
     $payload = $provider === 'openai-compatible'
         ? [
             'model' => (string) ($cfg['model'] ?? 'openrouter/auto'),

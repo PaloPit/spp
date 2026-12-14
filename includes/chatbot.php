@@ -2,8 +2,8 @@
 /**
  * AI Academic Assistant - server-side, rule-based, runs entirely on this server.
  *
- * No external AI service is called and no student data leaves the server. Every number in a reply comes from the
- * logged-in student's own record (rec_build) and the trained RiskModel, so the bot cannot invent marks.
+ * Exact academic results come from the logged-in student's record and RiskModel.
+ * Optional external LLM explains an allowlisted model plan only with consent and server approval.
  *
  *   chat_reply($user, $message, $rec, $lastCourseCode) -> ['reply' => string, 'intent' => string, 'course' => ?string]
  *   chat_greeting($user, $rec)                         -> string
@@ -16,6 +16,7 @@ require_once __DIR__ . '/ml.php';
 require_once __DIR__ . '/chatbot_general.php';
 require_once __DIR__ . '/subject_tips.php';
 require_once __DIR__ . '/chatbot_faq.php';
+require_once __DIR__ . '/chatbot_context.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];
@@ -469,7 +470,7 @@ function chat_greeting(array $user, ?array $rec): string
 /**
  * @param array|null $rec the student's own record from rec_build() (null = no marks yet)
  */
-function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null): array
+function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicConsent = false): array
 {
     $q = chat_normalise($message);
     $name = explode(' ', trim($user['full_name']))[0] ?: 'there';
@@ -542,6 +543,25 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
             $r .= "\nAnd the numbers aren't a verdict: the final exam is still ahead, and I can help you make a small plan. Just ask *\"How can I improve?\"*";
         }
         return $out($r, 'support', $pinned ? $co : null);
+    }
+
+    // Deliberately narrow model-plan intent: does not intercept exact grades, CGPA,
+    // explicit what-if questions or unrelated sentences. The original question stays local.
+    $planQuestion = trim(preg_replace('/^[^\p{L}]+/u', '', $q) ?? $q, " ?!.\t\n");
+    $planCourse = null;
+    if (preg_match('/^(?:model[- ]based study plan) for ([a-z]{4}[0-9]{4})$/', $planQuestion, $match)) {
+        foreach ($rec['courses'] ?? [] as $candidate) {
+            if (strcasecmp($candidate['code'], $match[1]) === 0) $planCourse = $candidate;
+        }
+        if (!$planCourse) return $out('No coursework marks found for that course in your own records.', 'model_plan');
+        $planQuestion = 'model-based study plan';
+    }
+    if (in_array($planQuestion, ['model-based study plan', 'model based study plan', 'create a study plan based on my performance',
+        'how can i improve', 'which assessment should i improve first', 'why am i at high risk',
+        'why am i at high risk and how can i improve', 'what is my risk and how can i improve',
+        'bagaimana saya boleh meningkatkan prestasi akademik saya'], true)) {
+        if (!$hasData || !$co) return $out($noData, 'model_plan');
+        return chat_model_plan_reply($model, $planCourse ?? $co, $academicConsent);
     }
 
     // your own questions and answers (includes/faq.json), no AI

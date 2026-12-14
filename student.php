@@ -157,7 +157,13 @@ $user = require_role('student');
     <span class="suggestion-chip" onclick="sendSuggestion(this)">🧮 What do I need on the final to pass?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">🔎 Why this prediction?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">💡 How can I improve?</span>
+    <span class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</span>
   </div>
+  <?php if (($SPP_CONFIG['chatbot_llm']['academic_context_enabled'] ?? false) === true): ?>
+  <label style="padding:0.5rem 1rem;font-size:0.78rem;display:block">
+    <input type="checkbox" id="chat-academic-consent" /> Allow OpenRouter and its model provider to receive my derived risk category and assessment priorities for an AI explanation (no exact marks or identifiers). Optional, for the next message only.
+  </label>
+  <?php endif; ?>
   <div class="chat-input-row">
     <input type="text" id="chat-input" placeholder="Ask about your courses, marks, attendance, predictions…" onkeydown="if(event.key==='Enter')sendChat()" />
     <button id="chat-send" onclick="sendChat()">➤</button>

@@ -66,7 +66,7 @@ $st = db()->prepare("SELECT course_code FROM chat_messages WHERE user_id = ? AND
 $st->execute([$uid]);
 $last = $st->fetchColumn() ?: null;
 
-$result = chat_reply($user, $message, chat_record($user), $last);
+$result = chat_reply($user, $message, chat_record($user), $last, ($body['academic_context_consent'] ?? false) === true);
 chat_store($uid, 'user', $message);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course']);
 api_out(['ok' => true, 'reply' => $result['reply'], 'intent' => $result['intent']]);

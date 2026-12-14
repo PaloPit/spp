@@ -356,7 +356,10 @@ async function sendChatMsg(msg) {
   const typingId = appendTyping();
   const started = Date.now();
   try {
-    const d = await api('assistant.php', { body: { message: msg } });
+    const consent = $('chat-academic-consent');
+    const allowed = consent ? consent.checked : false;
+    if (consent) consent.checked = false;
+    const d = await api('assistant.php', { body: { message: msg, academic_context_consent: allowed } });
     const wait = 450 - (Date.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     removeTyping(typingId);
