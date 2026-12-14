@@ -39,7 +39,7 @@ function chat_model_context(array $plan): array
     return ['risk_category' => $risk, 'ordered_priorities' => $priorities];
 }
 
-function chat_model_plan_reply(RiskModel $model, array $course, bool $consent): array
+function chat_model_plan_reply(RiskModel $model, array $course, bool $academicAuthorized): array
 {
     if (($course['final'] ?? null) !== null) {
         return ['reply' => 'This course already has a recorded final result. Ask your lecturer or advisor about future improvement options.', 'intent' => 'model_plan', 'course' => $course['code']];
@@ -57,8 +57,8 @@ function chat_model_plan_reply(RiskModel $model, array $course, bool $consent): 
     }
     if (!$plan['priorities']) $reply .= "No tested assessment increase improved either outcome without worsening the other. Discuss available options with your lecturer.\n";
     $reply .= "\nThese are hypothetical model estimates, not causal effects or guarantees. Recorded marks may not be changeable; check with your lecturer.";
-    // Only the optional explanation is external. The plan is always produced locally.
-    if ($consent && !empty($plan['priorities'])) {
+    // Only the supplementary explanation is external. The plan is always produced locally.
+    if ($academicAuthorized && !empty($plan['priorities'])) {
         $explanation = chat_llm_model_explanation(chat_model_context($plan));
         if ($explanation !== null) {
             $reply .= "\n\n🤖 **AI explanation (supplementary):** " . $explanation;

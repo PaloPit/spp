@@ -219,7 +219,11 @@ $st->execute([$uid, $currentSessionId]);
 $last = $st->fetchColumn() ?: null;
 
 // Do not forward stored conversation history to external LLM providers.
-$result = chat_reply($user, $message, chat_record($user), $last, ($body['academic_context_consent'] ?? false) === true);
+// Academic context may be shared automatically only after server-side authorization.
+$llmConfig = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
+$academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
+    && ($llmConfig['academic_context_automatic_authorized'] ?? false) === true;
+$result = chat_reply($user, $message, chat_record($user), $last, $academicAuthorized);
 chat_store($uid, 'user', $message, null, null, $currentSessionId);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course'], $currentSessionId);
 

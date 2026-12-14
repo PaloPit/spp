@@ -3,7 +3,7 @@
  * AI Academic Assistant - server-side, rule-based, runs entirely on this server.
  *
  * Exact academic results come from the logged-in student's record and RiskModel.
- * Optional external LLM explains an allowlisted model plan only with consent and server approval.
+ * Optional external LLM explains an allowlisted model plan only with server-side authorization.
  *
  *   chat_reply($user, $message, $rec, $lastCourseCode) -> ['reply' => string, 'intent' => string, 'course' => ?string]
  *   chat_greeting($user, $rec)                         -> string
@@ -470,7 +470,7 @@ function chat_greeting(array $user, ?array $rec): string
 /**
  * @param array|null $rec the student's own record from rec_build() (null = no marks yet)
  */
-function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicConsent = false): array
+function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array
 {
     $q = chat_normalise($message);
     $name = explode(' ', trim($user['full_name']))[0] ?: 'there';
@@ -561,7 +561,7 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
         'why am i at high risk and how can i improve', 'what is my risk and how can i improve',
         'bagaimana saya boleh meningkatkan prestasi akademik saya'], true)) {
         if (!$hasData || !$co) return $out($noData, 'model_plan');
-        return chat_model_plan_reply($model, $planCourse ?? $co, $academicConsent);
+        return chat_model_plan_reply($model, $planCourse ?? $co, $academicAuthorized);
     }
 
     // your own questions and answers (includes/faq.json), no AI

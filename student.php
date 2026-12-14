@@ -23,6 +23,9 @@ $user = require_role('student');
       <div class="page-header">
         <h1 id="stu-welcome">🎓 My Academic Risk Assessment</h1>
         <p>Your personalised AI-powered academic risk report. <span id="stu-advisor-line"></span></p>
+        <?php if (($SPP_CONFIG['chatbot_llm']['academic_context_enabled'] ?? false) === true && ($SPP_CONFIG['chatbot_llm']['academic_context_automatic_authorized'] ?? false) === true): ?>
+        <p style="font-size:0.8rem">Privacy notice: For model-based AI explanations, Ollama Cloud receives your derived academic risk category and assessment priorities, not your exact marks or student identifiers. Contact your academic advisor about privacy options.</p>
+        <?php endif; ?>
       </div>
       <div id="stu-error"></div>
       <div id="stu-pending"></div>
@@ -159,11 +162,6 @@ $user = require_role('student');
     <span class="suggestion-chip" onclick="sendSuggestion(this)">💡 How can I improve?</span>
     <span class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</span>
   </div>
-  <?php if (($SPP_CONFIG['chatbot_llm']['academic_context_enabled'] ?? false) === true): ?>
-  <label style="padding:0.5rem 1rem;font-size:0.78rem;display:block">
-    <input type="checkbox" id="chat-academic-consent" /> Allow Ollama Cloud  and its model provider to receive my derived risk category and assessment priorities for an AI explanation (no exact marks or identifiers). Optional, for the next message only.
-  </label>
-  <?php endif; ?>
   <div class="chat-input-row">
     <input type="text" id="chat-input" placeholder="Ask about your courses, marks, attendance, predictions…" onkeydown="if(event.key==='Enter')sendChat()" />
     <button id="chat-send" onclick="sendChat()">➤</button>
