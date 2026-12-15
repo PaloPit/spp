@@ -222,7 +222,7 @@ function renderCatalog() {
   const list = LC.catalog.filter(c => !c.mine && (!q || (c.code + ' ' + c.name + ' ' + c.lecturers.join(' ')).toLowerCase().includes(q)));
   $('crs-catalog').innerHTML = list.length ? list.map(c => `<div class="rec-card" style="align-items:center"><div style="flex:1"><strong>${esc(c.code)}</strong> - ${esc(c.name)}
       <div style="font-size:0.75rem;color:var(--text3)">${c.lecturers.length ? 'Also taught by ' + esc(c.lecturers.join(', ')) : 'No lecturer yet'}</div></div>
-      <button class="btn btn-primary btn-sm" onclick="addCourse(${c.id})">➕ I teach this</button></div>`).join('')
+      <button class="btn btn-primary btn-sm" onclick="addCourse(${c.id})">➕ Add to my course</button></div>`).join('')
     : emptyNote(LC.catalog.some(c => !c.mine) ? 'No course matches your search.' : 'Every course in the catalogue is already in your list.');
 }
 async function courseAction(body, okAlertId) {
