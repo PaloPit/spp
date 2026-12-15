@@ -240,7 +240,7 @@ function renderMyCourses() {
       <td style="${td};text-align:right;white-space:nowrap">
         <button class="btn btn-primary btn-sm" onclick="goAddMarks(${c.id})">➕ Enter marks</button>
         <button class="btn btn-ghost btn-sm" onclick="removeCourse(${c.id})" title="Stop teaching this course">Remove</button></td></tr>`).join('')}</tbody></table>`
-    : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue, or create a new one.');
+    : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue. Ask an academic advisor to add any missing course.');
 }
 function renderCatalog() {
   if (LC.mine.length >= 5) {
@@ -267,9 +267,6 @@ const addCourse = id => courseAction({ action: 'add', courseId: id });
 function removeCourse(id) {
   if (!confirm('Stop teaching this course? Students keep their enrollment and marks; other lecturers are not affected.')) return;
   courseAction({ action: 'remove', courseId: id });
-}
-async function createCourse() {
-  if (await courseAction({ action: 'create', code: $('crs-code').value.trim(), name: $('crs-name').value.trim() })) { $('crs-code').value = ''; $('crs-name').value = ''; }
 }
 function goAddMarks(courseId) { ADD.wantCourse = courseId; showView('add'); }
 

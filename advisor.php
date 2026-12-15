@@ -134,6 +134,26 @@ $user = require_role('advisor');
       </div>
     </div>
 
+    <!-- VIEW: Course Catalogue -->
+    <div class="view" id="view-catalogue">
+      <div class="page-header">
+        <h1>📚 Course Catalogue</h1>
+        <p>Create new courses for lecturers to add to their teaching lists.</p>
+      </div>
+      <div id="adv-crs-alert" role="status" aria-live="polite"></div>
+      <div class="card">
+        <div class="card-title">🆕 Course Not Listed?</div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">Create it here and it joins the shared catalogue. Students can enroll after a lecturer adds the course to their teaching list.</div>
+        <form id="adv-crs-form" onsubmit="createAdvisorCourse(event)">
+          <div class="form-row">
+            <div><label for="adv-crs-code">Course Code</label><input type="text" id="adv-crs-code" placeholder="e.g. BAXI2223" maxlength="20" required autocomplete="off" style="text-transform:uppercase" /></div>
+            <div><label for="adv-crs-name">Course Name</label><input type="text" id="adv-crs-name" placeholder="e.g. MACHINE LEARNING" maxlength="150" required autocomplete="off" /></div>
+          </div>
+          <button type="submit" id="adv-crs-submit" class="btn btn-primary btn-w100">➕ Create &amp; Add to Course Catalogue</button>
+        </form>
+      </div>
+    </div>
+
   </main>
 </div>
 <?= dashboard_boot_script($user) ?>

@@ -4,7 +4,7 @@
  * The same subject may have multiple rows in courses (same code/name), one per lecturer.
  * GET -> {ok, mine:[class offerings], catalog:[distinct subjects]}
  * POST add -> claim an unassigned subject row or create a lecturer-specific copy.
- * POST create -> create a new subject offering for this lecturer (or a copy if code exists).
+ * New subjects are created by advisors via advisor_courses.php.
  * POST remove -> stop teaching only this lecturer's offering.
  */
 require __DIR__ . '/../includes/bootstrap.php';
@@ -59,46 +59,10 @@ if (is_post()) {
         api_out(['ok' => true, 'classId' => $classId, 'message' => 'A separate ' . $source['code'] . ' class has been added to your courses.']);
     }
 
-    if ($action === 'create') {
-        $code = strtoupper(trim((string) ($b['code'] ?? '')));
-        $name = preg_replace('/\s+/u', ' ', trim((string) ($b['name'] ?? ''))) ?? '';
-        if (!rec_course_code_ok($code)) {
-            api_error('Course code must be 2-20 characters, e.g. BAXI2223.', 422, ['code' => 'Invalid course code.']);
-        }
-        if (mb_strlen($name) < 2 || mb_strlen($name) > 150) {
-            api_error('Please enter the course name (2-150 characters).', 422, ['name' => 'Invalid course name.']);
-        }
-
-        $st = $pdo->prepare(
-            'SELECT c.id FROM courses c JOIN course_lecturers cl ON cl.course_id = c.id
-             WHERE c.code = ? AND cl.lecturer_id = ? LIMIT 1'
-        );
-        $st->execute([$code, $uid]);
-        if ($st->fetchColumn()) {
-            api_error('You already have a class for ' . $code . '.', 409);
-        }
-
-        $st = $pdo->prepare('SELECT COUNT(*) FROM course_lecturers WHERE lecturer_id = ?');
-        $st->execute([$uid]);
-        if ((int) $st->fetchColumn() >= MAX_LECTURER_COURSES) {
-            api_error('You may teach a maximum of ' . MAX_LECTURER_COURSES . ' subjects.', 409);
-        }
-
-        // Reuse the established subject name when the code already exists, but create a new class row.
-        $st = $pdo->prepare('SELECT name FROM courses WHERE code = ? ORDER BY id LIMIT 1');
-        $st->execute([$code]);
-        $existingName = $st->fetchColumn();
-        if ($existingName !== false) {
-            if (mb_strtolower((string) $existingName) !== mb_strtolower($name)) {
-                api_error('That course code already exists with the name "' . $existingName . '". Please use that exact course name.', 409);
-            }
-        }
-
-        $pdo->prepare('INSERT INTO courses (code, name) VALUES (?, ?)')->execute([$code, $existingName !== false ? $existingName : mb_strtoupper($name)]);
-        $classId = (int) $pdo->lastInsertId();
-        $pdo->prepare('INSERT INTO course_lecturers (course_id, lecturer_id) VALUES (?, ?)')->execute([$classId, $uid]);
-        api_out(['ok' => true, 'classId' => $classId, 'message' => "Created a separate $code class for you."]);
-    }
+   if ($action === 'create') {
+    api_error('Only academic advisors can create new courses. Please choose an existing course from the catalogue.', 403);
+}
+if ($action === 'remove') {
 
     if ($action === 'remove') {
         $courseId = (int) ($b['courseId'] ?? 0);
