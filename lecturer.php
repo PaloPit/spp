@@ -119,24 +119,14 @@ $user = require_role('lecturer');
         <div class="card-title">🎓 Courses I Teach <span class="badge" style="margin-left:auto">Maximum 5 subjects</span></div>
         <div id="crs-mine" style="overflow-x:auto"></div>
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title">➕ Add From the Catalogue</div>
-          <div class="search-box" style="margin-bottom:0.75rem">
-            <span class="search-icon">🔍</span>
-            <input type="text" id="crs-search" placeholder="Search by code, name or lecturer..." oninput="renderCatalog()" />
-          </div>
-          <div id="crs-catalog" style="max-height:340px;overflow:auto"></div>
+      <div class="card">
+        <div class="card-title">➕ Add From the Catalogue</div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">Add existing courses to your teaching list. If a course is missing, ask your academic advisor to create it.</div>
+        <div class="search-box" style="margin-bottom:0.75rem">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="crs-search" placeholder="Search by code, name or lecturer..." oninput="renderCatalog()" />
         </div>
-        <div class="card">
-          <div class="card-title">🆕 Course Not Listed?</div>
-          <div class="card-subtitle" style="margin-bottom:0.75rem">Create it here and it joins the catalogue for students and other lecturers.</div>
-          <div class="form-row">
-            <div><label for="crs-code">Course Code</label><input type="text" id="crs-code" placeholder="e.g. BAXI2223" maxlength="20" autocomplete="off" style="text-transform:uppercase" /></div>
-            <div><label for="crs-name">Course Name</label><input type="text" id="crs-name" placeholder="e.g. MACHINE LEARNING" maxlength="150" autocomplete="off" /></div>
-          </div>
-          <button class="btn btn-primary btn-w100" id="crs-create-btn" onclick="createCourse()">➕ Create &amp; Add to My Courses</button>
-        </div>
+        <div id="crs-catalog" style="max-height:340px;overflow:auto"></div>
       </div>
     </div>
 

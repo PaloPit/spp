@@ -134,6 +134,26 @@ $user = require_role('advisor');
       </div>
     </div>
 
+    <!-- VIEW: Add New Course -->
+    <div class="view" id="view-add-course">
+      <div class="page-header">
+        <h1>📚 Add New Course</h1>
+        <p>Add a missing subject to the shared course catalogue for lecturers to teach and students to enroll in.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">🆕 Course Information</div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">Enter the official course code and name. Students can enroll after a lecturer adds the course to their teaching list.</div>
+        <div id="adv-course-alert" role="status" aria-live="polite"></div>
+        <form id="adv-course-form" onsubmit="event.preventDefault(); createAdvisorCourse();">
+          <div class="form-row">
+            <div><label for="adv-course-code">Course Code</label><input type="text" id="adv-course-code" placeholder="e.g. BAXI2223" maxlength="20" required autocomplete="off" style="text-transform:uppercase" /></div>
+            <div><label for="adv-course-name">Course Name</label><input type="text" id="adv-course-name" placeholder="e.g. MACHINE LEARNING" maxlength="150" required autocomplete="off" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-w100" id="adv-course-create-btn">➕ Add New Course</button>
+        </form>
+      </div>
+    </div>
+
   </main>
 </div>
 <?= dashboard_boot_script($user) ?>

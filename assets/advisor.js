@@ -178,12 +178,33 @@ async function saveAdvisorNote() {
   } catch (e) { $('note-status').textContent = '⚠️ ' + e.message; }
 }
 
+// ---------------- Add New Course ----------------
+async function createAdvisorCourse() {
+  const btn = $('adv-course-create-btn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const d = await api('advisor_courses.php', { body: {
+      action: 'create',
+      code: $('adv-course-code').value.trim(),
+      name: $('adv-course-name').value.trim()
+    } });
+    $('adv-course-form').reset();
+    showAlert('adv-course-alert', 'success', '✅ ' + esc(d.message));
+  } catch (e) {
+    showAlert('adv-course-alert', 'error', '⚠️ ' + esc(e.message));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 if (AUTH_OK) {
 // ---------------- Page wiring ----------------
 window.VIEWS = { overview: renderOverview, detail: renderDetail };
 buildSidebar([
   { view: 'overview', icon: '📊', label: 'Advisee Overview' },
-  { view: 'detail',   icon: '🔍', label: 'Advisee Detail' }
+  { view: 'detail',   icon: '🔍', label: 'Advisee Detail' },
+  { view: 'add-course', icon: '📚', label: 'Add New Course' }
 ], 'Advisees');
 let startView = 'overview';
 try { const v = sessionStorage.getItem('SPP_VIEW_advisor'); if (v && $('view-' + v)) startView = v; } catch (e) {}
