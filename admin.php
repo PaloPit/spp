@@ -56,6 +56,18 @@ if (is_post()) {
                 if ($errors) throw new DomainException(implode(' ', $errors));
                 $pdo->prepare('INSERT INTO users (full_name,user_id,email,phone,password_hash,role) VALUES (?,?,?,?,?,?)')->execute([$clean['full_name'],$id,$clean['email'],$clean['phone'],password_hash($pw,PASSWORD_DEFAULT),$role]);
                 $_SESSION['admin_notice'] = 'Account created.';
+            } elseif ($action === 'create_catalog_course') {
+                require_once __DIR__ . '/includes/records.php';
+                $code = strtoupper(post('code'));
+                $name = preg_replace('/\s+/u', ' ', post('name')) ?? '';
+                if (!rec_course_code_ok($code) || mb_strlen($name)<2 || mb_strlen($name)>150) throw new DomainException('Enter a valid course code and name.');
+                $pdo->beginTransaction();
+                $st = $pdo->prepare('SELECT id FROM courses WHERE code = ? FOR UPDATE');
+                $st->execute([$code]);
+                if ($st->fetchColumn() !== false) throw new DomainException('This course code is already in the catalogue. Use Manage courses to assign a lecturer.');
+                $pdo->prepare('INSERT INTO courses(code,name) VALUES (?,?)')->execute([$code,mb_strtoupper($name)]);
+                $pdo->commit();
+                $_SESSION['admin_notice'] = 'Course added to the catalogue. Assign a lecturer before students can enroll.';
             } elseif ($action === 'create_course') {
                 $code = strtoupper(post('code')); $name = post('name');
                 if (!preg_match('/^[A-Z0-9][A-Z0-9 ._-]{1,19}$/',$code) || mb_strlen($name)<2 || mb_strlen($name)>150) throw new DomainException('Enter a valid subject code and name.');
@@ -68,9 +80,15 @@ if (is_post()) {
                 if ($existing !== false && mb_strtolower($existing)!==mb_strtolower($name)) throw new DomainException('This code already has a different subject name.');
                 $st = $pdo->prepare('SELECT c.id FROM courses c JOIN course_lecturers cl ON cl.course_id=c.id WHERE c.code=? AND cl.lecturer_id=? LIMIT 1'); $st->execute([$code,$lecturer]);
                 if ($st->fetchColumn()) throw new DomainException('This lecturer already teaches that subject.');
-                $pdo->prepare('INSERT INTO courses(code,name) VALUES (?,?)')->execute([$code,$existing!==false?$existing:$name]);
-                $class = (int)$pdo->lastInsertId();
-                $pdo->prepare('INSERT INTO course_lecturers(course_id,lecturer_id) VALUES (?,?)')->execute([$class,$lecturer]);
+                // Claim an unused catalogue entry instead of duplicating it on first assignment.
+                $st = $pdo->prepare('SELECT c.id FROM courses c WHERE c.code=? AND NOT EXISTS (SELECT 1 FROM course_lecturers cl WHERE cl.course_id=c.id) AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id=c.id) ORDER BY c.id LIMIT 1 FOR UPDATE');
+                $st->execute([$code]);
+                $class = $st->fetchColumn();
+                if ($class === false) {
+                    $pdo->prepare('INSERT INTO courses(code,name) VALUES (?,?)')->execute([$code,$existing!==false?$existing:mb_strtoupper($name)]);
+                    $class = (int)$pdo->lastInsertId();
+                }
+                $pdo->prepare('INSERT INTO course_lecturers(course_id,lecturer_id) VALUES (?,?)')->execute([(int)$class,$lecturer]);
                 $pdo->commit();
                 $_SESSION['admin_notice'] = 'Class created and assigned.';
             } elseif ($action === 'enroll') {
@@ -116,6 +134,17 @@ if ($user) {
 <?php else: ?>
 <div class="admin-grid"><?php foreach(['Students'=>count($students),'Lecturers'=>count($lecturers),'Advisors'=>count(array_filter($users,fn($u)=>$u['role']==='advisor')),'Class offerings'=>count($courses),'Current enrollments'=>count($enrollments)] as $label=>$n): ?><div class="card"><div><?= e($label) ?></div><div class="admin-num"><?= $n ?></div></div><?php endforeach ?></div>
 <section class="card"><h2>Manage accounts</h2><form method="post" class="admin-form"><?= csrf_field() ?><input type="hidden" name="action" value="create_user"><label>Role<select name="role"><option value="student">Student</option><option value="lecturer">Lecturer</option><option value="advisor">Advisor</option></select></label><label>Full name<input name="full_name" required maxlength="100"></label><label>Account ID<input name="user_id" required maxlength="50"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Phone<input name="phone" required maxlength="20"></label><label>Initial password<input name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label><button class="btn btn-primary">Create account</button></form><div class="admin-scroll"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th></tr></thead><tbody><?php foreach($users as $u): ?><tr><td><?= e($u['user_id']) ?></td><td><?= e($u['full_name']) ?></td><td><?= e(ucfirst($u['role'])) ?></td></tr><?php endforeach ?></tbody></table></div></section>
+<section class="card">
+  <h2>🆕 Course Not Listed?</h2>
+  <p>Create a course and add it to the shared catalogue. Students can enroll after a lecturer is assigned.</p>
+  <form method="post" class="admin-form">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="create_catalog_course">
+    <label>Course Code<input name="code" required maxlength="20" placeholder="e.g. BAXI2223"></label>
+    <label>Course Name<input name="name" required maxlength="150" placeholder="e.g. MACHINE LEARNING"></label>
+    <button class="btn btn-primary" style="grid-column:1/-1">＋ Create &amp; Add to Course Catalogue</button>
+  </form>
+</section>
 <section class="card"><h2>Manage courses</h2><form method="post" class="admin-form"><?= csrf_field() ?><input type="hidden" name="action" value="create_course"><label>Subject code<input name="code" required maxlength="20"></label><label>Subject name<input name="name" required maxlength="150"></label><label>Lecturer<select name="lecturer_id" required><option value="">Select lecturer</option><?php foreach($lecturers as $l): ?><option value="<?= (int)$l['id'] ?>"><?= e($l['full_name'].' ('.$l['user_id'].')') ?></option><?php endforeach ?></select></label><button class="btn btn-primary">Add class</button></form><div class="admin-scroll"><table><thead><tr><th>Code</th><th>Subject</th><th>Lecturer</th></tr></thead><tbody><?php foreach($courses as $c): ?><tr><td><?= e($c['code']) ?></td><td><?= e($c['name']) ?></td><td><?= e($c['lecturer']??'Unassigned') ?></td></tr><?php endforeach ?></tbody></table></div></section>
 <section class="card"><h2>Manage enrollments — <?= e($SPP_CONFIG['default_semester']??'Current') ?></h2><form method="post" class="admin-form"><?= csrf_field() ?><input type="hidden" name="action" value="enroll"><label>Student<select name="student_id" required><option value="">Select student</option><?php foreach($students as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['user_id'].' — '.$s['full_name']) ?></option><?php endforeach ?></select></label><label>Class<select name="course_id" required><option value="">Select class</option><?php foreach($courses as $c): if(!$c['lecturer'])continue; ?><option value="<?= (int)$c['id'] ?>"><?= e($c['code'].' — '.$c['lecturer']) ?></option><?php endforeach ?></select></label><button class="btn btn-primary">Enroll student</button></form><div class="admin-scroll"><table><thead><tr><th>Matric number</th><th>Student</th><th>Course</th><th>Lecturer</th></tr></thead><tbody><?php foreach($enrollments as $r): ?><tr><td><?= e($r['matric_no']) ?></td><td><?= e($r['full_name']) ?></td><td><?= e($r['code'].' — '.$r['name']) ?></td><td><?= e($r['lecturer']??'Unassigned') ?></td></tr><?php endforeach ?></tbody></table></div></section>
 <section class="card"><h2>Change administrator password</h2><form method="post" class="admin-form"><?= csrf_field() ?><input type="hidden" name="action" value="change_password"><label>Current password<input name="current_password" type="password" autocomplete="current-password" required></label><label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="16" maxlength="72" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="16" maxlength="72" required></label><button class="btn btn-primary">Change password</button></form></section>
