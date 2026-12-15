@@ -64,7 +64,6 @@ function inv(array $errors, string $field): string
             <?= e(SPP_ROLE_BADGE[$r] === '🧑‍💼 Academic Advisor' ? '🧑‍💼 Advisor' : SPP_ROLE_BADGE[$r]) ?>
           </button>
         <?php endforeach; ?>
-        <a class="role-tab" href="admin.php" style="text-decoration:none;display:flex;align-items:center;justify-content:center">🛡️ Admin</a>
       </div>
       <?php if ($mode === 'login' && !empty($errors['_'])): ?><div class="alert alert-error"><?= e($errors['_']) ?></div><?php endif; ?>
       <?php if ($mode === 'login' && $success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>
@@ -122,7 +121,6 @@ function inv(array $errors, string $field): string
 
       <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$mode === 'register' ? $role : 'lecturer']) ?></button>
     </form>
-    <p style="text-align:center;margin-top:1rem"><a href="admin.php">Administrator login</a></p>
   </div>
 </div>
 <script src="assets/auth.js?v=<?= (int) @filemtime(__DIR__ . '/assets/auth.js') ?>"></script>

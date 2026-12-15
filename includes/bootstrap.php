@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 const SPP_ROLES = ['lecturer', 'advisor', 'student'];
-const SPP_HOME = ['lecturer' => 'lecturer.php', 'advisor' => 'advisor.php', 'student' => 'student.php', 'admin' => 'admin.php'];
+const SPP_HOME = ['lecturer' => 'lecturer.php', 'advisor' => 'advisor.php', 'student' => 'student.php'];
 const SPP_ROLE_BADGE = [
     'lecturer' => '👨‍🏫 Lecturer',
     'advisor'  => '🧑‍💼 Academic Advisor',
