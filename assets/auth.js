@@ -12,7 +12,7 @@
   document.querySelectorAll('.toggle-btn').forEach(b => b.addEventListener('click', () => showMode(b.dataset.mode)));
 
   document.querySelectorAll('form').forEach(form => {
-    const tabs = form.querySelectorAll('.role-tab');
+    const tabs = form.querySelectorAll('.role-tab[data-role]');
     tabs.forEach(tab => tab.addEventListener('click', () => {
       const role = tab.dataset.role;
       tabs.forEach(t => t.classList.toggle('active', t === tab));

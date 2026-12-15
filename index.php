@@ -64,6 +64,7 @@ function inv(array $errors, string $field): string
             <?= e(SPP_ROLE_BADGE[$r] === '🧑‍💼 Academic Advisor' ? '🧑‍💼 Advisor' : SPP_ROLE_BADGE[$r]) ?>
           </button>
         <?php endforeach; ?>
+        <a class="role-tab" href="admin.php" style="text-decoration:none;display:flex;align-items:center;justify-content:center">🛡️ Admin</a>
       </div>
       <?php if ($mode === 'login' && !empty($errors['_'])): ?><div class="alert alert-error"><?= e($errors['_']) ?></div><?php endif; ?>
       <?php if ($mode === 'login' && $success): ?><div class="alert alert-success"><?= e($success) ?></div><?php endif; ?>

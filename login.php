@@ -34,6 +34,9 @@ if (!$row) {
     $stAlt = db()->prepare('SELECT role FROM users WHERE user_id = ? LIMIT 1');
     $stAlt->execute([$userId]);
     $altRole = $stAlt->fetchColumn();
+    if ($altRole === 'admin') {
+        $fail('⚠️ Please select Admin above to use the administrator sign-in page.');
+    }
     if ($altRole) {
         $fail('⚠️ That ID is registered as a ' . ucfirst($altRole) . '. Please click the "' . ucfirst($altRole) . '" tab above.');
     }
