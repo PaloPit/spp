@@ -121,6 +121,7 @@ function inv(array $errors, string $field): string
 
       <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$mode === 'register' ? $role : 'lecturer']) ?></button>
     </form>
+    <p style="text-align:center;margin-top:1rem"><a href="admin.php">Administrator login</a></p>
   </div>
 </div>
 <script src="assets/auth.js?v=<?= (int) @filemtime(__DIR__ . '/assets/auth.js') ?>"></script>
