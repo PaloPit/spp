@@ -240,7 +240,7 @@ function renderMyCourses() {
       <td style="${td};text-align:right;white-space:nowrap">
         <button class="btn btn-primary btn-sm" onclick="goAddMarks(${c.id})">➕ Enter marks</button>
         <button class="btn btn-ghost btn-sm" onclick="removeCourse(${c.id})" title="Stop teaching this course">Remove</button></td></tr>`).join('')}</tbody></table>`
-    : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue. Ask an academic advisor to add any missing course.');
+    : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue, or create a new one.');
 }
 function renderCatalog() {
   if (LC.mine.length >= 5) {
@@ -251,7 +251,7 @@ function renderCatalog() {
   const list = LC.catalog.filter(c => !c.mine && (!q || (c.code + ' ' + c.name + ' ' + c.lecturers.join(' ')).toLowerCase().includes(q)));
   $('crs-catalog').innerHTML = list.length ? list.map(c => `<div class="rec-card" style="align-items:center"><div style="flex:1"><strong>${esc(c.code)}</strong> - ${esc(c.name)}
       <div style="font-size:0.75rem;color:var(--text3)">${c.lecturers.length ? 'Also taught by ' + esc(c.lecturers.join(', ')) : 'No lecturer yet'}</div></div>
-      <button class="btn btn-primary btn-sm" onclick="addCourse(${c.id})">➕ Add to my course</button></div>`).join('')
+      <button class="btn btn-primary btn-sm" onclick="addCourse(${c.id})">➕ I teach this</button></div>`).join('')
     : emptyNote(LC.catalog.some(c => !c.mine) ? 'No course matches your search.' : 'Every course in the catalogue is already in your list.');
 }
 async function courseAction(body, okAlertId) {
@@ -267,6 +267,9 @@ const addCourse = id => courseAction({ action: 'add', courseId: id });
 function removeCourse(id) {
   if (!confirm('Stop teaching this course? Students keep their enrollment and marks; other lecturers are not affected.')) return;
   courseAction({ action: 'remove', courseId: id });
+}
+async function createCourse() {
+  if (await courseAction({ action: 'create', code: $('crs-code').value.trim(), name: $('crs-name').value.trim() })) { $('crs-code').value = ''; $('crs-name').value = ''; }
 }
 function goAddMarks(courseId) { ADD.wantCourse = courseId; showView('add'); }
 

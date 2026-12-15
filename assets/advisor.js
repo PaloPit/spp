@@ -178,34 +178,12 @@ async function saveAdvisorNote() {
   } catch (e) { $('note-status').textContent = '⚠️ ' + e.message; }
 }
 
-// ---------------- Course catalogue (advisor-only) ----------------
-async function createAdvisorCourse(event) {
-  event.preventDefault();
-  const button = $('adv-crs-submit');
-  if (button.disabled) return;
-  button.disabled = true;
-  try {
-    const d = await api('advisor_courses.php', { body: {
-      action: 'create',
-      code: $('adv-crs-code').value.trim(),
-      name: $('adv-crs-name').value.trim()
-    } });
-    $('adv-crs-form').reset();
-    showAlert('adv-crs-alert', 'success', '✅ ' + esc(d.message));
-  } catch (e) {
-    showAlert('adv-crs-alert', 'error', '⚠️ ' + esc(e.message));
-  } finally {
-    button.disabled = false;
-  }
-}
-
 if (AUTH_OK) {
 // ---------------- Page wiring ----------------
 window.VIEWS = { overview: renderOverview, detail: renderDetail };
 buildSidebar([
   { view: 'overview', icon: '📊', label: 'Advisee Overview' },
-  { view: 'detail',   icon: '🔍', label: 'Advisee Detail' },
-  { view: 'catalogue', icon: '📚', label: 'Course Catalogue' }
+  { view: 'detail',   icon: '🔍', label: 'Advisee Detail' }
 ], 'Advisees');
 let startView = 'overview';
 try { const v = sessionStorage.getItem('SPP_VIEW_advisor'); if (v && $('view-' + v)) startView = v; } catch (e) {}
