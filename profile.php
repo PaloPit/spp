@@ -1,4 +1,6 @@
 <?php
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
 /**
  * Edit profile - available to every role (student, lecturer, advisor).
  * Two forms on one page: profile details, and change password.
