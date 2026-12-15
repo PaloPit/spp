@@ -12,6 +12,24 @@ if ($user['role'] === 'advisor') {
 } else {   // lecturers: only the courses they teach
     $where = 'e.course_id IN (SELECT course_id FROM course_lecturers WHERE lecturer_id = ?)';
     $args[] = $user['id'];
+
+    $courseId = (int) ($_GET['courseId'] ?? 0);
+    if ($courseId > 0) {
+        // Do not allow a lecturer to use the export endpoint to read another lecturer's class.
+        $check = db()->prepare('SELECT 1 FROM course_lecturers WHERE course_id = ? AND lecturer_id = ?');
+        $check->execute([$courseId, $user['id']]);
+        if (!$check->fetchColumn()) {
+            http_response_code(403);
+            exit('You can only export courses that you teach.');
+        }
+        $where .= ' AND e.course_id = ?';
+        $args[] = $courseId;
+    }
+}
+$semester = trim((string) ($_GET['semester'] ?? ''));
+if ($semester !== '' && mb_strlen($semester) <= 20) {
+    $where .= ' AND e.semester = ?';
+    $args[] = $semester;
 }
 $st = db()->prepare(
     "SELECT sr.matric_no, sr.full_name, sr.department, adv.full_name advisor, c.code, c.name course, (SELECT GROUP_CONCAT(lu.full_name ORDER BY lu.full_name SEPARATOR '; ') FROM course_lecturers cl JOIN users lu ON lu.id = cl.lecturer_id WHERE cl.course_id = c.id) lecturer, e.semester,

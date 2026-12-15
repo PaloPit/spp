@@ -7,6 +7,7 @@ $user = require_role('lecturer');
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <title>Lecturer Dashboard · Student Performance Prediction 🎓</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -37,8 +38,30 @@ $user = require_role('lecturer');
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" onclick="showView('add')">➕ Add Marks</button>
           <button class="btn btn-ghost btn-sm" onclick="showView('import')">📤 Import CSV</button>
-          <a class="btn btn-ghost btn-sm" href="api/export_csv.php" title="Download the roster with predictions">📥 Export CSV</a>
+          <button class="btn btn-ghost btn-sm" onclick="toggleExportPanel()" title="Choose which students to export">📥 Export CSV</button>
           <button class="btn btn-ghost btn-sm" onclick="rescoreAll()" title="Re-run the model on records scored by an older model">🔄 Re-score</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="export-panel" style="padding:1rem 1.25rem">
+        <div class="card-title">📥 Export student records</div>
+        <div class="card-subtitle" style="margin-bottom:0.8rem">Export all students in your classes or limit the CSV to one course and/or semester.</div>
+        <div class="form-row" style="align-items:flex-end">
+          <div>
+            <label for="export-course">Course</label>
+            <select id="export-course" style="margin-bottom:0"></select>
+          </div>
+          <div>
+            <label for="export-semester">Semester</label>
+            <select id="export-semester" style="margin-bottom:0">
+              <option value="">All semesters</option>
+              <option value="Current">Current</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:0.5rem">
+            <button class="btn btn-primary" onclick="downloadLecturerExport()">📥 Download CSV</button>
+            <button class="btn btn-ghost" onclick="toggleExportPanel(false)">Cancel</button>
+          </div>
         </div>
       </div>
 
@@ -93,7 +116,7 @@ $user = require_role('lecturer');
       </div>
       <div id="crs-alert"></div>
       <div class="card">
-        <div class="card-title">🎓 Courses I Teach</div>
+        <div class="card-title">🎓 Courses I Teach <span class="badge" style="margin-left:auto">Maximum 5 subjects</span></div>
         <div id="crs-mine" style="overflow-x:auto"></div>
       </div>
       <div class="grid-2">
@@ -112,7 +135,7 @@ $user = require_role('lecturer');
             <div><label for="crs-code">Course Code</label><input type="text" id="crs-code" placeholder="e.g. BAXI2223" maxlength="20" autocomplete="off" style="text-transform:uppercase" /></div>
             <div><label for="crs-name">Course Name</label><input type="text" id="crs-name" placeholder="e.g. MACHINE LEARNING" maxlength="150" autocomplete="off" /></div>
           </div>
-          <button class="btn btn-primary btn-w100" onclick="createCourse()">➕ Create &amp; Add to My Courses</button>
+          <button class="btn btn-primary btn-w100" id="crs-create-btn" onclick="createCourse()">➕ Create &amp; Add to My Courses</button>
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@ require __DIR__ . '/../includes/api.php';
 $user = api_boot(['lecturer']);
 $uid = (int) $user['id'];
 $pdo = db();
+const MAX_LECTURER_COURSES = 5;
 
 if (is_post()) {
     $b = api_body();
@@ -34,6 +35,12 @@ if (is_post()) {
         $st->execute([$source['code'], $uid]);
         if ($existingId = $st->fetchColumn()) {
             api_out(['ok' => true, 'message' => 'You already teach ' . $source['code'] . '.']);
+        }
+
+        $st = $pdo->prepare('SELECT COUNT(*) FROM course_lecturers WHERE lecturer_id = ?');
+        $st->execute([$uid]);
+        if ((int) $st->fetchColumn() >= MAX_LECTURER_COURSES) {
+            api_error('You may teach a maximum of ' . MAX_LECTURER_COURSES . ' subjects.', 409);
         }
 
         $st = $pdo->prepare('SELECT lecturer_id FROM course_lecturers WHERE course_id = ?');
@@ -69,6 +76,12 @@ if (is_post()) {
         $st->execute([$code, $uid]);
         if ($st->fetchColumn()) {
             api_error('You already have a class for ' . $code . '.', 409);
+        }
+
+        $st = $pdo->prepare('SELECT COUNT(*) FROM course_lecturers WHERE lecturer_id = ?');
+        $st->execute([$uid]);
+        if ((int) $st->fetchColumn() >= MAX_LECTURER_COURSES) {
+            api_error('You may teach a maximum of ' . MAX_LECTURER_COURSES . ' subjects.', 409);
         }
 
         // Reuse the established subject name when the code already exists, but create a new class row.
