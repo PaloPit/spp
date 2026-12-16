@@ -1,8 +1,8 @@
 # SPP .htaccess for InfinityFree
 DirectoryIndex index.php index.html
 
-# Block direct web access to configuration and documentation files
-<FilesMatch "^(config\.php|README\.md|\.gitignore)$">
+# Block direct web access to configuration, exports and documentation files
+<FilesMatch "(^\.|^config\.php$|\.(sql|zip|bak|env|log|patch|md)$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -11,6 +11,11 @@ DirectoryIndex index.php index.html
         Deny from all
     </IfModule>
 </FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?:\.git|database)(?:/|$) - [F,L,NC]
+</IfModule>
 
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
@@ -25,5 +30,6 @@ ErrorDocument 401 default
 ErrorDocument 403 default
 ErrorDocument 404 default
 ErrorDocument 422 default
+ErrorDocument 429 default
 ErrorDocument 500 default
 

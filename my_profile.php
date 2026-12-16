@@ -260,7 +260,7 @@ function profile_detail(string $label, $value, string $missing = 'Not recorded')
           <h2 class="card-title">🔒 Account Security</h2>
           <p class="profile-muted">Update your password in account settings.</p>
         </div>
-        <a href="profile.php#change-password" class="btn btn-ghost">Change Password</a>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap"><a href="profile.php#change-password" class="btn btn-ghost">Change Password</a><a href="profile.php#recovery-code" class="btn btn-ghost">Recovery Code</a></div>
       </section>
     </div>
   </main>

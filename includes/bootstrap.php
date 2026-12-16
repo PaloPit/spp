@@ -168,14 +168,18 @@ function current_user(): ?array
     $user = null;
     if (!empty($_SESSION['uid'])) {
         $st = db()->prepare(
-            'SELECT id, full_name, user_id, email, phone, role, created_at FROM users WHERE id = ?'
+            'SELECT id, full_name, user_id, email, phone, role, created_at, password_hash FROM users WHERE id = ?'
         );
         $st->execute([(int) $_SESSION['uid']]);
         $row = $st->fetch();
-        if ($row) {
+        if ($row && isset($_SESSION['credential_stamp'])
+            && hash_equals(hash('sha256', $row['password_hash']), (string) $_SESSION['credential_stamp'])) {
+            unset($row['password_hash']);
             $user = $row;
         } else {
-            unset($_SESSION['uid']);   // account was deleted
+            // Password change or account deletion invalidates old sessions.
+            $_SESSION = [];
+            session_regenerate_id(true);
         }
     }
     return $user;
@@ -208,10 +212,12 @@ function require_role(string $role): array
     return $user;
 }
 
-function login_user(int $id): void
+function login_user(int $id, string $passwordHash): void
 {
     session_regenerate_id(true);
+    $_SESSION = [];
     $_SESSION['uid'] = $id;
+    $_SESSION['credential_stamp'] = hash('sha256', $passwordHash);
     $_SESSION['last_seen'] = time();
     $_SESSION['chat_session_id'] = 'sess_' . bin2hex(random_bytes(8));
     unset($_SESSION['csrf']);
@@ -322,11 +328,14 @@ function student_id_problem(string $id): ?string
 /** Password rules. Returns an error message or null. */
 function password_problem(string $pw): ?string
 {
-    if (strlen($pw) < 6) {
-        return 'Password must be at least 6 characters.';
+    if (str_contains($pw, "\0") || !mb_check_encoding($pw, 'UTF-8')) {
+        return 'Please use a valid password.';
     }
-    if (strlen($pw) > 72) {        // bcrypt only uses the first 72 bytes
-        return 'Password must be at most 72 characters.';
+    if (mb_strlen($pw, 'UTF-8') < 15) {
+        return 'Use at least 15 characters (a long passphrase is recommended).';
+    }
+    if (strlen($pw) > 72) { // bcrypt only uses the first 72 bytes
+        return 'Password must be at most 72 UTF-8 bytes.';
     }
     return null;
 }

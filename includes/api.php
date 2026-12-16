@@ -20,9 +20,6 @@ function api_error(string $message, int $code = 400, array $fields = []): never
 function api_boot(array $roles): array
 {
     header('Content-Type: application/json; charset=utf-8');
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token, Accept');
-    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     no_cache_headers();
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
         http_response_code(200);
@@ -33,7 +30,7 @@ function api_boot(array $roles): array
             api_error($ex->getMessage(), 422);
         }
         error_log('[SPP] API error: ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
-        api_error('Something went wrong on the server: ' . $ex->getMessage(), 500);
+        api_error('Something went wrong on the server. Please try again.', 500);
     });
     $user = current_user();
     if (!$user) {

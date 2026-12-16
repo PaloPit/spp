@@ -4,6 +4,7 @@
  * Two forms on one page: profile details, and change password.
  */
 require __DIR__ . '/includes/bootstrap.php';
+require __DIR__ . '/includes/security.php';
 $user = require_login();
 
 $home = SPP_HOME[$user['role']];
@@ -38,10 +39,32 @@ if (is_post()) {
             error_log('[SPP] Profile update failed: ' . $ex->getMessage());
             $back(['form' => 'info', 'type' => 'error', 'errors' => ['_' => 'Something went wrong. Please try again.'], 'old' => $input]);
         }
+        security_log(db(), (int) $user['id'], 'profile_updated');
         $back(['form' => 'info', 'type' => 'success', 'msg' => '✅ Your profile has been updated.']);
     }
 
+    if ($action === 'recovery') {
+        try {
+            if (!security_attempt(db(), 'profile-reauth', $user['user_id'], 8, 80)) {
+                $back(['form' => 'recovery', 'type' => 'error', 'msg' => 'Too many attempts. Please try again later.']);
+            }
+            $code = security_generate_recovery(db(), (int) $user['id'], post_raw('recovery_password'));
+            if (!$code) $back(['form' => 'recovery', 'type' => 'error', 'msg' => 'Current password is incorrect.']);
+            security_clear_attempt(db(), 'profile-reauth', $user['user_id']);
+            $back(['form' => 'recovery', 'type' => 'success', 'msg' => 'Recovery code created. Save it privately now; it will not be shown again.', 'recovery_code' => $code]);
+        } catch (Throwable $ex) {
+            $back(['form' => 'recovery', 'type' => 'error', 'msg' => 'Recovery code could not be created. Please try again.']);
+        }
+    }
+
     if ($action === 'password') {
+        try {
+            if (!security_attempt(db(), 'profile-reauth', $user['user_id'], 8, 80)) {
+                $back(['form' => 'password', 'type' => 'error', 'msg' => 'Too many attempts. Please try again later.']);
+            }
+        } catch (Throwable $ex) {
+            $back(['form' => 'password', 'type' => 'error', 'msg' => 'Password change is temporarily unavailable.']);
+        }
         $current = post_raw('current_password');
         $new = post_raw('new_password');
         $confirm = post_raw('confirm_password');
@@ -51,7 +74,7 @@ if (is_post()) {
         $st->execute([$user['id']]);
         $hash = (string) $st->fetchColumn();
 
-        if ($current === '' || !password_verify($current, $hash)) {
+        if ($current === '' || strlen($current) > 72 || str_contains($current, "\0") || !password_verify($current, $hash)) {
             $errors['current_password'] = 'Your current password is incorrect.';
         }
         if ($problem = password_problem($new)) {
@@ -65,10 +88,26 @@ if (is_post()) {
             $back(['form' => 'password', 'type' => 'error', 'errors' => $errors]);
         }
 
-        db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-            ->execute([password_hash($new, PASSWORD_DEFAULT), $user['id']]);
-        session_regenerate_id(true);
-        $back(['form' => 'password', 'type' => 'success', 'msg' => '✅ Your password has been changed.']);
+        $pdo = db();
+        try {
+            $newHash = password_hash($new, PASSWORD_DEFAULT);
+            security_schema($pdo);
+            $pdo->beginTransaction();
+            $st = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?');
+            $st->execute([$newHash, $user['id'], $hash]);
+            if ($st->rowCount() !== 1) throw new RuntimeException('Password changed concurrently');
+            // A new password revokes old sessions and recovery codes.
+            $pdo->prepare('DELETE FROM spp_recovery_codes WHERE user_id = ?')->execute([$user['id']]);
+            $pdo->commit();
+            $_SESSION['credential_stamp'] = hash('sha256', $newHash);
+            session_regenerate_id(true);
+            unset($_SESSION['csrf']);
+            security_log($pdo, (int) $user['id'], 'password_changed');
+            $back(['form' => 'password', 'type' => 'success', 'msg' => '✅ Password changed. Other sessions and old recovery codes have been revoked.']);
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $back(['form' => 'password', 'type' => 'error', 'msg' => 'Password could not be changed. Please retry.']);
+        }
     }
 
     redirect('profile.php');
@@ -212,7 +251,7 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
           <?= field_error($pwErrors, 'current_password') ?>
 
           <label for="p-new">New Password</label>
-          <input type="password" id="p-new" name="new_password"<?= inv($pwErrors, 'new_password') ?> autocomplete="new-password" placeholder="Min 6 characters" required />
+          <input type="password" id="p-new" name="new_password"<?= inv($pwErrors, 'new_password') ?> autocomplete="new-password" placeholder="Min 15 characters" required />
           <?= field_error($pwErrors, 'new_password') ?>
 
           <label for="p-conf">Confirm New Password</label>
@@ -222,6 +261,47 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
           <button type="submit" class="btn btn-primary">🔑 Update Password</button>
         </form>
       </div>
+      <form class="card" id="recovery-code" method="post" action="profile.php">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="recovery" />
+        <div class="card-title">🔑 Account Recovery Code</div>
+        <?= flash_alert($flash, 'recovery') ?>
+        <?php if ($flashForm === 'recovery' && !empty($flash['recovery_code'])): ?>
+          <label for="saved-recovery">Save this one-time code in a secure place.</label>
+          <input id="saved-recovery" type="text" readonly value="<?= e($flash['recovery_code']) ?>" autocomplete="off" />
+        <?php endif; ?>
+        <p class="form-hint" style="margin:0 0 1rem">Generate a recovery code before you forget your password. It expires after 180 days; a new code replaces the old one. Never share it.</p>
+        <label for="p-recovery-pass">Current Password</label>
+        <input id="p-recovery-pass" type="password" name="recovery_password" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary">Generate Recovery Code</button>
+      </form>
+      <section class="card">
+        <div class="card-title">🛡️ Recent Account Activity</div>
+        <?php
+        $events = null;
+        try { $events = security_events(db(), (int) $user['id']); } catch (Throwable $ex) {}
+        $eventLabels = [
+            'login_success' => 'Signed in', 'login_failed' => 'Unsuccessful sign-in',
+            'logout' => 'Signed out', 'password_changed' => 'Password changed',
+            'profile_updated' => 'Profile updated', 'recovery_created' => 'Recovery code created',
+            'password_recovered' => 'Password recovered', 'account_created' => 'Account created',
+        ];
+        ?>
+        <?php if ($events === null): ?>
+          <p class="form-hint">Activity is temporarily unavailable.</p>
+        <?php elseif (!$events): ?>
+          <p class="form-hint">No recent account activity.</p>
+        <?php else: ?>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Activity</th><th>Date and time (server)</th></tr></thead>
+            <tbody>
+            <?php foreach ($events as $ev): ?>
+              <tr><td><?= e($eventLabels[$ev['event']] ?? 'Account activity') ?></td><td><?= e($ev['created_at']) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table></div>
+        <?php endif; ?>
+      </section>
     </div>
   </main>
 </div>

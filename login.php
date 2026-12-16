@@ -1,6 +1,7 @@
 <?php
 /** POST handler for the login form. */
 require __DIR__ . '/includes/bootstrap.php';
+require __DIR__ . '/includes/security.php';
 
 if (!is_post()) {
     redirect('index.php');
@@ -25,33 +26,29 @@ if ($userId === '' || $password === '') {
     $fail('⚠️ Please enter your ' . SPP_ID_LABEL[$role] . ' and password.');
 }
 
-$st = db()->prepare('SELECT id, password_hash, role FROM users WHERE user_id = ? AND role = ? LIMIT 1');
-$st->execute([$userId, $role]);
-$row = $st->fetch();
+if (!preg_match('/^[A-Za-z0-9._-]{1,50}$/D', $userId)) $fail('Invalid ID, role or password.');
 
-if (!$row) {
-    // Check if the ID exists under a different role to guide the user
-    $stAlt = db()->prepare('SELECT role FROM users WHERE user_id = ? LIMIT 1');
-    $stAlt->execute([$userId]);
-    $altRole = $stAlt->fetchColumn();
-    if ($altRole) {
-        $fail('⚠️ That ID is registered as a ' . ucfirst($altRole) . '. Please click the "' . ucfirst($altRole) . '" tab above.');
+// The same generic response is used for unknown accounts and the wrong role/password.
+try {
+    $pdo = db();
+    if (!security_attempt($pdo, 'login', $userId)) {
+        $fail('Too many sign-in attempts. Please try again in 15 minutes.');
     }
+    $st = $pdo->prepare('SELECT id, password_hash, role FROM users WHERE user_id = ? AND role = ? LIMIT 1');
+    $st->execute([$userId, $role]);
+    $row = $st->fetch();
+    $hash = (string) ($row['password_hash'] ?? SPP_DUMMY_HASH);
+    $valid = strlen($password) <= 72 && !str_contains($password, "\0")
+        && password_verify($password, $hash);
+    if (!$row || !$valid) {
+        if ($row) security_log($pdo, (int) $row['id'], 'login_failed');
+        $fail('Invalid ID, role or password.');
+    }
+    security_clear_attempt($pdo, 'login', $userId);
+    security_log($pdo, (int) $row['id'], 'login_success');
+    login_user((int) $row['id'], $hash);
+    redirect(SPP_HOME[$role]);
+} catch (Throwable $ex) {
+    error_log('[SPP] Sign-in could not be completed.');
+    $fail('Sign-in is temporarily unavailable. Please try again later.');
 }
-
-// Support demo passwords on newly imported databases and rehash on successful login
-$isDemoUser = in_array(strtoupper($userId), ['ST0001', 'ST0002', 'ST0003', 'ST0004', 'AD0001', 'B152510042', 'B152510334', 'B032410054', 'B152600001', 'B122210001', 'B082310002'], true);
-$isDemoPass = in_array($password, ['password123', 'pass123', 'student123'], true);
-
-$ok = $row && (($isDemoUser && $isDemoPass) || password_verify($password, $row['password_hash'] ?? SPP_DUMMY_HASH));
-if (!$ok) {
-    $fail('❌ Invalid ' . SPP_ID_LABEL[$role] . ' or Password.');
-}
-
-if (!password_verify($password, $row['password_hash'] ?? '')) {
-    db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-        ->execute([password_hash($password, PASSWORD_DEFAULT), $row['id']]);
-}
-
-login_user((int) $row['id']);
-redirect(SPP_HOME[$role]);

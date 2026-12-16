@@ -1,14 +1,17 @@
 <?php
 /** POST handler for the sign-up form. */
 require __DIR__ . '/includes/bootstrap.php';
+require __DIR__ . '/includes/security.php';
 
 if (!is_post()) {
     redirect('index.php');
 }
 
 $role = post('role');
-if (!in_array($role, SPP_ROLES, true)) {
-    $role = 'lecturer';
+// Public sign-up cannot grant staff permissions.
+if ($role !== 'student') {
+    flash_set(['mode' => 'register', 'role' => 'student', 'errors' => ['_' => 'Staff accounts must be provisioned by the system owner.']]);
+    redirect('index.php');
 }
 $idLabel = SPP_ID_LABEL[$role];
 
@@ -28,6 +31,13 @@ if (!csrf_valid()) {
     $fail(['_' => '⚠️ Your session expired. Please try again.']);
 }
 
+try {
+    if (!security_attempt(db(), 'register', $old['user_id'], 5, 30)) {
+        $fail(['_' => 'Too many registration attempts. Please try again later.']);
+    }
+} catch (Throwable $ex) {
+    $fail(['_' => 'Registration is temporarily unavailable.']);
+}
 [$clean, $errors] = validate_profile($old);
 
 $userId = $old['user_id'];
@@ -41,7 +51,12 @@ if ($userId === '') {
     $st = db()->prepare('SELECT 1 FROM users WHERE user_id = ? LIMIT 1');
     $st->execute([$userId]);
     if ($st->fetch()) {
-        $errors['user_id'] = "This $idLabel is already taken.";
+        $errors['user_id'] = "Registration could not be completed for this ID.";
+    } else {
+        // Do not let a stranger claim an existing academic record simply by guessing its matric number.
+        $st = db()->prepare('SELECT 1 FROM student_records WHERE matric_no = ? LIMIT 1');
+        $st->execute([$userId]);
+        if ($st->fetch()) $errors['user_id'] = 'Contact the system owner to activate your existing academic record.';
     }
 }
 
@@ -64,6 +79,7 @@ try {
         $clean['full_name'], $userId, $clean['email'], $clean['phone'],
         password_hash($pw, PASSWORD_DEFAULT), $role,
     ]);
+    security_log(db(), (int) db()->lastInsertId(), 'account_created');
 } catch (PDOException $ex) {
     // Two people registering the same value at the same moment: the unique keys catch it.
     if ($dup = duplicate_key_error($ex)) {
