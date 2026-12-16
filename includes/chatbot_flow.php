@@ -102,30 +102,18 @@ function chat_plan_subjects(?array $rec): array
     return $subjects;
 }
 
-function chat_plan_choices(?array $rec): array
-{
-    $choices = [];
-    foreach (chat_plan_subjects($rec) as $code => $item) {
-        $choices[] = ['code' => $code, 'label' => chat_label($item['course']) . ($item['pending'] ? ' (marks pending)' : '')];
-    }
-    return $choices;
-}
-
 function chat_plan_prompt(?array $rec, string $prefix = '', bool $forRisk = false): array
 {
-    $choices = chat_plan_choices($rec);
-    if (!$choices) return ['reply' => '📚 You have no enrolled subjects this semester. Please use Enroll Course first.', 'intent' => $forRisk ? 'risk' : 'model_plan', 'course' => null];
-    if (!$forRisk) {
-        // Study plans require typed input: do not return any subject buttons.
-        $reply = $prefix . '📚 **Which subject would you like a study plan for?**' . "\n\n"
-            . 'Please type an enrolled subject\'s name, abbreviation (e.g. AI), or course code.' . "\n"
-            . 'Type Cancel to exit.';
-        return ['reply' => $reply, 'intent' => 'model_plan_select', 'course' => null, 'choices' => []];
+    if (!chat_plan_subjects($rec)) {
+        return ['reply' => '📚 You have no enrolled subjects this semester. Please use Enroll Course first.', 'intent' => $forRisk ? 'risk' : 'model_plan', 'course' => null];
     }
-    $reply = $prefix . '📚 **Which subject would you like to check your risk level for?**' . "\n\n"
-        . implode("\n", array_map(fn($c) => '• ' . $c['label'], $choices))
-        . "\n\nSelect a subject below or type its subject code.";
-    return ['reply' => $reply, 'intent' => 'risk_subject_select', 'course' => null, 'choices' => $choices];
+    // Both risk and study-plan requests require a typed subject, never buttons.
+    $heading = $forRisk ? '📚 **Which subject would you like to check your risk level for?**'
+        : '📚 **Which subject would you like a study plan for?**';
+    $reply = $prefix . $heading . "\n\n"
+        . 'Please type an enrolled subject\'s name, abbreviation (e.g. AI), or course code.' . "\n"
+        . 'Type Cancel to exit.';
+    return ['reply' => $reply, 'intent' => $forRisk ? 'risk_subject_select' : 'model_plan_select', 'course' => null, 'choices' => []];
 }
 
 /** Derive accepted abbreviations from the current database course name. */
@@ -173,8 +161,7 @@ function chat_plan_select(?array $rec, string $q, bool $authorized, bool $forRis
         return chat_plan_prompt($rec, $retry, $forRisk);
     }
     if (!$matches) {
-        $retry = $forRisk ? "Please choose one of your enrolled subjects.\n\n"
-            : "I couldn't match that to one of your enrolled subjects. Please check the name, abbreviation or course code.\n\n";
+        $retry = "I couldn't match that to one of your enrolled subjects. Please check the name, abbreviation or course code.\n\n";
         return chat_plan_prompt($rec, $retry, $forRisk);
     }
     $item = $matches[0];
@@ -212,11 +199,11 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     if (preg_match('/kill myself|suicid|end my life|want to die|wanna die|self.?harm|hurt myself|don\'?t want to (live|be here)|no reason to live|better off dead|end it all|overwhelm|burnout|burnt out|burned out|anxious|anxiety|depress|give up|giving up|can\'?t cope|cannot cope|panic|hopeless|so stressed|very stressed|feel like a failure/u', $q)) {
         return chat_reply_local($user, $message, $rec, $lastCourse, false);
     }
-    // While waiting for a typed study-plan subject, require a valid enrollment
-    // or cancellation. Do not fall back to the worst course or another prior course.
+    // Both typed subject flows require a valid enrollment or cancellation.
+    // Never fall back to the worst course or another prior course while waiting.
     // Safety support above still takes precedence.
-    if ($previousIntent === 'model_plan_select') {
-        return chat_plan_select($rec, $q, $authorized);
+    if (in_array($previousIntent, ['model_plan_select', 'risk_subject_select'], true)) {
+        return chat_plan_select($rec, $q, $authorized, $previousIntent === 'risk_subject_select');
     }
     // Decline clearly unrelated or mixed requests instead of answering a keyword fragment.
     // This is not a general semantic classifier: unfamiliar off-topic wording may evade it.
@@ -235,21 +222,6 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     // The risk shortcut must ask which subject, even with an existing course context.
     if (in_array($planQuestion, ['my risk level', 'what is my risk level', 'what is my risk', 'risk level', 'show my risk level', "what's my risk level"], true)) {
         return chat_plan_prompt($rec, '', true);
-    }
-    // A selection is resolved only against fresh, authenticated enrollment records.
-    // Other explicit academic requests can leave the selector and use normal routing.
-    if ($previousIntent === 'risk_subject_select') {
-        $isSubjectChoice = false;
-        foreach (chat_plan_subjects($rec) as $item) {
-            if (in_array($planQuestion, [chat_normalise($item['course']['name']), chat_normalise(chat_label($item['course']))], true)) {
-                $isSubjectChoice = true;
-                break;
-            }
-        }
-        if ($isSubjectChoice || !chat_flow_related($q)
-            || preg_match('/^[a-z]{4}\s*\d{4}$/i', $planQuestion)) {
-            return chat_plan_select($rec, $q, $authorized, true);
-        }
     }
     preg_match_all('/\b[a-z]{4}\s*\d{4}\b/i', $q, $codeMentions);
     if (count(array_unique(array_map(fn($x) => preg_replace('/\s+/', '', $x), $codeMentions[0]))) > 1) {

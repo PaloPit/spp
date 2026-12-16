@@ -121,22 +121,22 @@ function setChatFlow(intent, choices = []) {
   const ended = chatFlowIntent === 'chat_ended';
   $('chat-input').disabled = ended;
   $('chat-send').disabled = chatBusy || ended;
-  const typingSubject = chatFlowIntent === 'model_plan_select';
+  const typingSubject = ['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent);
   $('chat-suggestions').classList.toggle('hidden', typingSubject);
   $('chat-input').placeholder = typingSubject
     ? 'Type subject name, abbreviation or code…'
     : 'Ask about your courses, marks, attendance, predictions…';
   if (typingSubject) {
     if (chatOpen) $('chat-input').focus();
-    return; // No subject or Cancel buttons for the study-plan prompt.
+    return; // No subject or Cancel buttons while waiting for a typed subject.
   }
-  if (!['unrelated', 'subject_unenrolled', 'risk_subject_select'].includes(chatFlowIntent)) return;
+  if (!['unrelated', 'subject_unenrolled'].includes(chatFlowIntent)) return;
   const actions = document.createElement('div');
   actions.id = 'chat-flow-actions';
   actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
-  const options = chatFlowIntent === 'risk_subject_select'
-    ? [...chatFlowChoices.map(c => [c.label, c.code]), ['Cancel', 'Cancel']]
-    : chatFlowIntent === 'unrelated' ? [['Yes, new chat','Yes'], ['No, end chat','No']] : [['Yes, enroll','Yes'], ['No, thanks','No']];
+  const options = chatFlowIntent === 'unrelated'
+    ? [['Yes, new chat','Yes'], ['No, end chat','No']]
+    : [['Yes, enroll','Yes'], ['No, thanks','No']];
   for (const [label, value] of options) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn btn-primary btn-sm'; btn.textContent = label;
