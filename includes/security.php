@@ -65,7 +65,7 @@ function security_clear_attempt(PDO $pdo, string $purpose, string $id): void
 /** Store only event type, account ID, and timestamp (no passwords, tokens, grades or IPs). */
 function security_log(PDO $pdo, int $uid, string $event): void
 {
-    if (!in_array($event, ['login_success','login_failed','logout','password_changed','profile_updated','recovery_created','password_recovered','account_created'], true)) return;
+    if (!in_array($event, ['login_success','login_failed','logout','password_changed','profile_updated','recovery_created','password_recovered','account_created','staff_invitation_created','staff_invitation_revoked'], true)) return;
     try {
         security_schema($pdo);
         $pdo->prepare('INSERT INTO spp_security_events (user_id, event) VALUES (?, ?)')->execute([$uid, $event]);

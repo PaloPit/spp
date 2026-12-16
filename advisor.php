@@ -154,6 +154,57 @@ $user = require_role('advisor');
       </div>
     </div>
 
+
+    <!-- VIEW: Staff Invitations -->
+    <div class="view" id="view-staff-invitations">
+      <div class="page-header">
+        <h1>🔑 Staff Invitations</h1>
+        <p>Invite approved lecturers and academic advisors to register securely.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">➕ Create Invitation Code</div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">Confirm the staff member's identity before creating a private, single-use code. It expires in 7 days.</div>
+        <div id="staff-invite-alert" role="status" aria-live="polite"></div>
+        <form id="staff-invite-form" onsubmit="event.preventDefault(); createStaffInvitation();">
+          <div class="form-row">
+            <div>
+              <label for="staff-invite-role">Account Type</label>
+              <select id="staff-invite-role" required>
+                <option value="lecturer">Lecturer</option>
+                <option value="advisor">Academic Advisor</option>
+              </select>
+            </div>
+            <div>
+              <label for="staff-invite-id">Staff ID</label>
+              <input id="staff-invite-id" maxlength="50" placeholder="e.g. ST0006" autocomplete="off" required />
+            </div>
+          </div>
+          <label for="staff-invite-email">Staff Email</label>
+          <input type="email" id="staff-invite-email" maxlength="254" placeholder="Verified staff email address" autocomplete="off" required />
+          <label for="staff-invite-password">Confirm Your Password</label>
+          <input type="password" id="staff-invite-password" autocomplete="current-password" placeholder="Your advisor account password" required />
+          <button type="submit" class="btn btn-primary btn-w100" id="staff-invite-create-btn">🔑 Generate Invitation Code</button>
+        </form>
+        <div id="staff-invite-result" class="hidden" style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
+          <div class="card-title">✅ Invitation Created</div>
+          <p id="staff-invite-recipient" class="card-subtitle"></p>
+          <label for="staff-invite-code">Private Invitation Code</label>
+          <input id="staff-invite-code" readonly autocomplete="off" spellcheck="false" style="font-family:monospace" />
+          <div class="form-hint">Send this code privately to the verified staff member. It is displayed only here and cannot be recovered from invitation history.</div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyStaffInvitation()">📋 Copy Code</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearStaffInvitation()">Hide Code</button>
+          </div>
+          <div id="staff-invite-copy-status" class="form-hint" role="status"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 My Invitations <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="loadStaffInvitations()">Refresh</button></div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">View your latest 100 invitations, their status and expiry. Revoke any active invitation you no longer need.</div>
+        <div id="staff-invite-history" class="table-wrap" aria-live="polite"></div>
+      </div>
+    </div>
+
   </main>
 </div>
 <?= dashboard_boot_script($user) ?>

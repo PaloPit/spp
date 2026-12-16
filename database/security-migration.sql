@@ -18,3 +18,19 @@ CREATE TABLE IF NOT EXISTS spp_recovery_codes (
   code_hash CHAR(64) CHARACTER SET ascii NOT NULL,
   expires_at BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB;
+
+
+-- Staff registration invitations (additive).
+CREATE TABLE IF NOT EXISTS spp_staff_invitations (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  staff_id VARCHAR(50) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  role ENUM('lecturer','advisor') NOT NULL,
+  created_by BIGINT UNSIGNED NOT NULL,
+  created_at BIGINT UNSIGNED NOT NULL,
+  expires_at BIGINT UNSIGNED NOT NULL,
+  used_at BIGINT UNSIGNED NULL DEFAULT NULL,
+  revoked_at BIGINT UNSIGNED NULL DEFAULT NULL,
+  INDEX idx_spp_inviter (created_by, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

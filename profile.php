@@ -285,6 +285,7 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
             'logout' => 'Signed out', 'password_changed' => 'Password changed',
             'profile_updated' => 'Profile updated', 'recovery_created' => 'Recovery code created',
             'password_recovered' => 'Password recovered', 'account_created' => 'Account created',
+            'staff_invitation_created' => 'Staff invitation created', 'staff_invitation_revoked' => 'Staff invitation revoked',
         ];
         ?>
         <?php if ($events === null): ?>

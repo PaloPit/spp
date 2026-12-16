@@ -9,7 +9,7 @@ no_cache_headers();
 $flash   = flash_get();
 $mode    = ($flash['mode'] ?? 'login') === 'register' ? 'register' : 'login';
 $role    = in_array($flash['role'] ?? '', SPP_ROLES, true) ? $flash['role'] : 'lecturer';
-if ($mode === 'register') $role = 'student';
+$regRole = $mode === 'register' ? $role : 'student';
 $old     = $flash['old'] ?? [];
 $errors  = $flash['errors'] ?? [];
 $success = $flash['success'] ?? '';
@@ -76,28 +76,37 @@ function inv(array $errors, string $field): string
       <input type="password" id="login-pass" name="password" autocomplete="current-password" placeholder="Enter password" required />
       <button type="submit" class="btn btn-primary btn-w100" data-submit-label="🔐 Sign In as ">🔐 Sign In as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$mode === 'login' ? $role : 'lecturer']) ?></button>
       <p class="demo-hint mt-2"><a href="recover.php">Forgot password? Use recovery code</a></p>
-      <p class="demo-hint mt-2">New students can register. Staff accounts are created by the system owner.</p>
+      <p class="demo-hint mt-2">New here? Register as a student or use an invitation from your academic advisor.</p>
     </form>
 
     <!-- REGISTER -->
     <form id="register-panel" class="<?= $mode === 'register' ? '' : 'hidden' ?>" method="post" action="register.php" novalidate>
       <?= csrf_field() ?>
-      <input type="hidden" name="role" value="student" data-role-input />
-      <p class="form-hint" style="margin:0 0 1rem">Student registration. Contact the system owner for lecturer or advisor access.</p>
+      <input type="hidden" name="role" value="<?= e($regRole) ?>" data-role-input />
+      <div class="role-tabs">
+        <?php foreach (SPP_ROLES as $r): ?>
+          <button type="button" class="role-tab <?= $regRole === $r ? 'active' : '' ?>" data-role="<?= $r ?>"
+                  data-id-label="<?= e(SPP_ID_LABEL[$r]) ?>"
+                  data-id-ph="<?= e($placeholders[$r]['id']) ?>" data-name-ph="<?= e($placeholders[$r]['name']) ?>"
+                  data-id-max="<?= $r === 'student' ? 10 : 50 ?>" data-id-hint="<?= $r === 'student' ? '1' : '' ?>">
+            <?= e($r === 'advisor' ? '🧑‍💼 Advisor' : SPP_ROLE_BADGE[$r]) ?>
+          </button>
+        <?php endforeach; ?>
+      </div>
       <?php if ($mode === 'register'): foreach ($errors as $msg): ?>
         <div class="alert alert-error">⚠️ <?= e($msg) ?></div>
       <?php endforeach; endif; ?>
 
       <label for="reg-name">Full Name</label>
       <input type="text" id="reg-name" name="full_name"<?= inv($errors, 'full_name') ?> autocomplete="name" maxlength="100"
-             placeholder="<?= e($placeholders['student']['name']) ?>" data-name-ph-target
+             placeholder="<?= e($placeholders[$regRole]['name']) ?>" data-name-ph-target
              value="<?= e($mode === 'register' ? ($old['full_name'] ?? '') : '') ?>" required />
 
-      <label for="reg-id" data-id-label-target>Matric Number</label>
-      <input type="text" id="reg-id" name="user_id"<?= inv($errors, 'user_id') ?> autocomplete="off" autocapitalize="off" maxlength="10" data-id-ph-target
-             placeholder="<?= e($placeholders['student']['id']) ?>"
+      <label for="reg-id" data-id-label-target><?= e(SPP_ID_LABEL[$regRole]) ?></label>
+      <input type="text" id="reg-id" name="user_id"<?= inv($errors, 'user_id') ?> autocomplete="off" autocapitalize="off" maxlength="<?= $regRole === 'student' ? 10 : 50 ?>" data-id-ph-target
+             placeholder="<?= e($placeholders[$regRole]['id']) ?>"
              value="<?= e($mode === 'register' ? ($old['user_id'] ?? '') : '') ?>" required />
-      <p class="form-hint" data-id-hint-target style="margin:-0.5rem 0 0.9rem">Format: B + faculty code (00-15) + enrolment year (2 digits) + 5-digit number, e.g. <?= e(SPP_STUDENT_ID_EXAMPLE) ?></p>
+      <p class="form-hint" data-id-hint-target style="margin:-0.5rem 0 0.9rem<?= $regRole === 'student' ? '' : ';display:none' ?>">Format: B + faculty code (00-15) + enrolment year (2 digits) + 5-digit number, e.g. <?= e(SPP_STUDENT_ID_EXAMPLE) ?></p>
 
       <label for="reg-email">Email</label>
       <input type="email" id="reg-email" name="email"<?= inv($errors, 'email') ?> autocomplete="email" maxlength="254" placeholder="e.g. ali@example.com"
@@ -107,12 +116,18 @@ function inv(array $errors, string $field): string
       <input type="tel" id="reg-phone" name="phone"<?= inv($errors, 'phone') ?> autocomplete="tel" maxlength="20" placeholder="e.g. 012-3456789"
              value="<?= e($mode === 'register' ? ($old['phone'] ?? '') : '') ?>" required />
 
+      <div data-staff-invite <?= $regRole === 'student' ? 'hidden' : '' ?>>
+        <label for="reg-invite">Staff Invitation Code</label>
+        <input type="password" id="reg-invite" name="invitation_code"<?= inv($errors, 'invitation_code') ?> autocomplete="off" maxlength="64" placeholder="Enter your private invitation code" <?= $regRole === 'student' ? 'disabled' : 'required' ?> />
+        <p class="form-hint" style="margin:-0.5rem 0 0.9rem">Request an invitation from an academic advisor. Use the staff ID and email they authorised.</p>
+      </div>
+
       <label for="reg-pass">Create Password</label>
       <input type="password" id="reg-pass" name="password"<?= inv($errors, 'password') ?> autocomplete="new-password" placeholder="Min 15 characters" required />
       <label for="reg-pass2">Confirm Password</label>
       <input type="password" id="reg-pass2" name="password2"<?= inv($errors, 'password2') ?> autocomplete="new-password" placeholder="Re-enter password" required />
 
-      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as Student</button>
+      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$regRole]) ?></button>
     </form>
   </div>
 </div>

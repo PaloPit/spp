@@ -26,6 +26,15 @@
       const hint = form.querySelector('[data-id-hint-target]');
       if (hint) { hint.style.display = tab.dataset.idHint ? '' : 'none'; }
       if (nameInput && tab.dataset.namePh) nameInput.placeholder = tab.dataset.namePh;
+      const invitation = form.querySelector('[data-staff-invite]');
+      if (invitation) {
+        const code = invitation.querySelector('input');
+        const staff = role !== 'student';
+        invitation.hidden = !staff;
+        code.disabled = !staff;
+        code.required = staff;
+        code.value = '';
+      }
       const submit = form.querySelector('[data-submit-label]');
       if (submit) submit.textContent = submit.dataset.submitLabel + ROLE_NAME[role];
     }));
