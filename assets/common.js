@@ -111,7 +111,7 @@ function buildSidebar(items, countLabel) {
       return `<button class="nav-item" id="nav-${i.view}" onclick="showView('${i.view}')"><span class="nav-icon">${i.icon}</span>${i.label}</button>`;
     }).join('')}</div>
     <div class="nav-label" style="margin-top:1rem">Account</div>
-    <a class="nav-item" href="profile.php"><span class="nav-icon">👤</span>Edit Profile</a>
+    <a class="nav-item" href="my_profile.php"><span class="nav-icon">👤</span>My Profile</a>
     <div class="sidebar-stats">
       <div class="stat-pill"><span>AI Model</span><span id="sb-model-name">Random Forest</span></div>
       <div class="stat-pill"><span>${countLabel}</span><span id="sb-student-count">—</span></div>
@@ -124,7 +124,7 @@ function buildSidebar(items, countLabel) {
     <span class="mb-nav">${items.length > 1 ? items.map(i => {
       if (i.onclick) return `<button class="mb-btn" id="mnav-${i.view || 'btn'}" onclick="${i.onclick}" title="${esc(i.label)}">${i.icon}</button>`;
       return `<button class="mb-btn" id="mnav-${i.view}" onclick="showView('${i.view}')" title="${esc(i.label)}">${i.icon}</button>`;
-    }).join('') : ''}<a class="mb-btn" href="profile.php" title="Edit profile">👤</a></span>
+    }).join('') : ''}<a class="mb-btn" href="my_profile.php" title="My profile" aria-label="My profile">👤</a></span>
     <button class="mb-btn mb-out" onclick="doLogout()">🚪</button>`;
   document.body.prepend(bar);
 }

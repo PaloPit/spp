@@ -1,0 +1,232 @@
+/* Read-only My Profile page; shared dashboard styles remain unchanged. */
+.profile-main .view {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+  padding: 1.8rem;
+  border-top: 4px solid var(--primary);
+  background: linear-gradient(115deg, #fff 45%, var(--card2));
+}
+
+.profile-avatar {
+  flex: 0 0 86px;
+  width: 86px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--primary), var(--primary2));
+  color: white;
+  font-size: 2rem;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(90, 111, 214, 0.20);
+}
+
+.profile-identity {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.profile-identity h2 {
+  font-size: clamp(1.2rem, 2vw, 1.65rem);
+  margin: .45rem 0 .3rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-identity p {
+  font-size: .86rem;
+  color: var(--text2);
+  margin-top: .3rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-hero .profile-edit-btn {
+  flex: 0 0 auto;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.profile-grid .card {
+  min-width: 0;
+}
+
+.profile-details {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.profile-detail {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr);
+  gap: .9rem;
+  align-items: start;
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-detail:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.profile-detail dt {
+  color: var(--text2);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.profile-detail dd {
+  color: var(--text);
+  font-size: .88rem;
+  line-height: 1.5;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-muted {
+  color: var(--text2);
+  font-size: .83rem;
+  line-height: 1.6;
+}
+
+.profile-dashboard-link {
+  margin-top: 1.1rem;
+}
+
+.profile-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: .8rem;
+}
+
+.profile-section-heading .card-title {
+  margin-bottom: 0;
+}
+
+.profile-course-list {
+  display: grid;
+  gap: .6rem;
+}
+
+.profile-course {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .85rem 1.25rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.profile-course-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 220px;
+  min-width: 0;
+  gap: .3rem;
+  font-size: .87rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-course-code {
+  color: var(--primary);
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+.profile-course-meta {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  flex: 0 1 200px;
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-status {
+  display: inline-block;
+  padding: .35rem .65rem;
+  border-radius: 99px;
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.profile-status.status-ready {
+  color: #096c52;
+  background: #e5f6ef;
+}
+
+.profile-status.status-pending {
+  color: #8c5c12;
+  background: #fff3d9;
+}
+
+.profile-security {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.profile-security .card-title {
+  margin-bottom: .3rem;
+}
+
+@media (max-width: 1150px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-hero {
+    padding: 1.15rem;
+    gap: 1rem;
+  }
+  .profile-avatar {
+    flex-basis: 60px;
+    width: 60px;
+    border-radius: 16px;
+    font-size: 1.45rem;
+  }
+  .profile-identity {
+    flex-basis: 150px;
+  }
+  .profile-hero .profile-edit-btn,
+  .profile-security .btn {
+    width: 100%;
+  }
+  .profile-main .card {
+    padding: 1.15rem;
+  }
+  .profile-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
+    padding: .7rem 0;
+  }
+  .profile-course {
+    align-items: flex-start;
+  }
+  .profile-course-name {
+    flex-basis: 100%;
+  }
+}

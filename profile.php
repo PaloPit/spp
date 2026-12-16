@@ -126,7 +126,7 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
 <body>
 <div class="mobile-bar">
   <span class="mb-title">🎓 <?= e($user['full_name']) ?></span>
-  <span class="mb-nav"><a class="mb-btn" href="<?= e($home) ?>" title="Back to dashboard">🏠</a></span>
+  <span class="mb-nav"><a class="mb-btn" href="<?= e($home) ?>" title="Back to dashboard">🏠</a><a class="mb-btn" href="my_profile.php" title="My Profile" aria-label="My Profile">👤</a></span>
   <form method="post" action="logout.php" style="display:contents"><?= csrf_field() ?><button type="submit" class="mb-btn mb-out" title="Logout">🚪</button></form>
 </div>
 
@@ -143,7 +143,8 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
       <a class="nav-item" href="<?= e($home) ?>"><span class="nav-icon">🏠</span>Back to Dashboard</a>
     </div>
     <div class="nav-label" style="margin-top:1rem">Account</div>
-    <a class="nav-item active" href="profile.php"><span class="nav-icon">👤</span>Edit Profile</a>
+    <a class="nav-item" href="my_profile.php"><span class="nav-icon">👤</span>My Profile</a>
+    <a class="nav-item active" href="profile.php" aria-current="page"><span class="nav-icon">✏️</span>Edit Profile</a>
     <div class="sidebar-stats">
       <div class="stat-pill"><span>Member since</span><span><?= e($memberSince) ?></span></div>
       <form method="post" action="logout.php" style="margin-top:0.75rem"><?= csrf_field() ?>
@@ -200,7 +201,7 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
         </form>
 
         <!-- CHANGE PASSWORD -->
-        <form class="card" method="post" action="profile.php" novalidate>
+        <form class="card" id="change-password" method="post" action="profile.php" novalidate>
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="password" />
           <div class="card-title">🔒 Change Password</div>
