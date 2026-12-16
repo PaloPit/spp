@@ -124,7 +124,7 @@ function setChatFlow(intent, choices = []) {
   const typingSubject = chatFlowIntent === 'model_plan_select';
   $('chat-suggestions').classList.toggle('hidden', typingSubject);
   $('chat-input').placeholder = typingSubject
-    ? 'Type subject name or course code…'
+    ? 'Type subject name, abbreviation or code…'
     : 'Ask about your courses, marks, attendance, predictions…';
   if (typingSubject) {
     if (chatOpen) $('chat-input').focus();

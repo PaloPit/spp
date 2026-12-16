@@ -118,7 +118,7 @@ function chat_plan_prompt(?array $rec, string $prefix = '', bool $forRisk = fals
     if (!$forRisk) {
         // Study plans require typed input: do not return any subject buttons.
         $reply = $prefix . '📚 **Which subject would you like a study plan for?**' . "\n\n"
-            . 'Please type the subject name or course code of one of your enrolled subjects.' . "\n"
+            . 'Please type an enrolled subject\'s name, abbreviation (e.g. AI), or course code.' . "\n"
             . 'Type Cancel to exit.';
         return ['reply' => $reply, 'intent' => 'model_plan_select', 'course' => null, 'choices' => []];
     }
@@ -128,23 +128,53 @@ function chat_plan_prompt(?array $rec, string $prefix = '', bool $forRisk = fals
     return ['reply' => $reply, 'intent' => 'risk_subject_select', 'course' => null, 'choices' => $choices];
 }
 
+/** Derive accepted abbreviations from the current database course name. */
+function chat_plan_initials(string $name): array
+{
+    preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($name), $words);
+    $all = '';
+    $withoutConnectors = '';
+    foreach ($words[0] as $word) {
+        $initial = mb_substr($word, 0, 1);
+        $all .= $initial;
+        if (!in_array($word, ['and', 'of', 'the', 'for', 'in', 'to', 'a', 'an', 'dan'], true)) {
+            $withoutConnectors .= $initial;
+        }
+    }
+    return array_values(array_unique(array_filter(
+        [$all, $withoutConnectors], fn($value) => mb_strlen($value) >= 2
+    )));
+}
+
 function chat_plan_select(?array $rec, string $q, bool $authorized, bool $forRisk = false): array
 {
     $q = trim($q, " ?!.\t\n");
     if (in_array($q, ['cancel', 'no', 'never mind'], true)) {
         return ['reply' => 'No problem! Ask me whenever you need help with your studies.', 'intent' => $forRisk ? 'risk_subject_cancelled' : 'model_plan_cancelled', 'course' => null];
     }
-    $matches = [];
+    $exactMatches = [];
+    $shortMatches = [];
+    // Accept AI, ai, A.I. or A I, while matching only the logged-in student's
+    // current-semester enrollments (including subjects awaiting marks).
+    $short = preg_replace('/[.\s]+/u', '', $q) ?? $q;
     foreach (chat_plan_subjects($rec) as $code => $item) {
         $course = $item['course'];
         if (strtoupper(preg_replace('/\s+/', '', $q)) === $code
             || $q === chat_normalise($course['name']) || $q === chat_normalise(chat_label($course))) {
-            $matches[] = $item;
+            $exactMatches[] = $item;
+        } elseif (in_array($short, chat_plan_initials($course['name']), true)) {
+            $shortMatches[] = $item;
         }
     }
-    if (count($matches) !== 1) {
+    // Exact codes and names take priority. Never guess between two abbreviations.
+    $matches = $exactMatches ?: $shortMatches;
+    if (count($matches) > 1) {
+        $retry = "That matches more than one of your enrolled subjects. Please type the exact course code.\n\n";
+        return chat_plan_prompt($rec, $retry, $forRisk);
+    }
+    if (!$matches) {
         $retry = $forRisk ? "Please choose one of your enrolled subjects.\n\n"
-            : "I couldn't match that to one of your enrolled subjects. Please enter the correct subject name or course code.\n\n";
+            : "I couldn't match that to one of your enrolled subjects. Please check the name, abbreviation or course code.\n\n";
         return chat_plan_prompt($rec, $retry, $forRisk);
     }
     $item = $matches[0];
