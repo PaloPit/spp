@@ -4,8 +4,8 @@
 // All data now comes from MySQL through api/*.php; predictions are made by the trained model on the server.
 // ============================================================
 const SPP = window.SPP_SESSION || {};
-const HOME = { lecturer: 'lecturer.php', student: 'student.php', advisor: 'advisor.php' };
-const ROLE_BADGE = { lecturer: '👨‍🏫 Lecturer', student: '🎓 Student', advisor: '🧑‍💼 Academic Advisor' };
+const HOME = { lecturer: 'lecturer.php', student: 'student.php', advisor: 'advisor.php', admin: 'admin.php' };
+const ROLE_BADGE = { lecturer: '👨‍🏫 Lecturer', student: '🎓 Student', advisor: '🧑‍💼 Academic Advisor', admin: '🛡️ Admin' };
 const RISK_ICON = { 'High Risk': '🔴', 'Medium Risk': '🟡', 'Low Risk': '🟢' };
 const RISK_CLS = { 'High Risk': 'high', 'Medium Risk': 'med', 'Low Risk': 'low' };
 const RISK_ORDER = { 'High Risk': 0, 'Medium Risk': 1, 'Low Risk': 2 };
@@ -113,8 +113,8 @@ function buildSidebar(items, countLabel) {
     <div class="nav-label" style="margin-top:1rem">Account</div>
     <a class="nav-item" href="my_profile.php"><span class="nav-icon">👤</span>My Profile</a>
     <div class="sidebar-stats">
-      <div class="stat-pill"><span>AI Model</span><span id="sb-model-name">Random Forest</span></div>
-      <div class="stat-pill"><span>${countLabel}</span><span id="sb-student-count">—</span></div>
+      ${session.role !== 'admin' ? `<div class="stat-pill"><span>AI Model</span><span id="sb-model-name">Random Forest</span></div>
+      <div class="stat-pill"><span>${countLabel}</span><span id="sb-student-count">—</span></div>` : ''}
       <div style="margin-top:0.75rem"><button class="btn btn-danger btn-w100 btn-sm" onclick="doLogout()">🚪 Logout</button></div>
     </div>`;
   // The sidebar is hidden on phones, so give them a slim bar with the same actions.

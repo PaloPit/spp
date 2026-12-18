@@ -1,7 +1,7 @@
 // Login / register page behaviour: Login<->Register toggle and the role tabs.
 // The forms themselves are plain HTML posts handled by login.php / register.php.
 (function () {
-  const ROLE_NAME = { lecturer: 'Lecturer', advisor: 'Advisor', student: 'Student' };
+  const ROLE_NAME = { lecturer: 'Lecturer', advisor: 'Advisor', student: 'Student', admin: 'Admin' };
 
   function showMode(mode) {
     document.getElementById('login-panel').classList.toggle('hidden', mode !== 'login');

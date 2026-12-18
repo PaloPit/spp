@@ -5,17 +5,21 @@
  */
 declare(strict_types=1);
 
-const SPP_ROLES = ['lecturer', 'advisor', 'student'];
-const SPP_HOME = ['lecturer' => 'lecturer.php', 'advisor' => 'advisor.php', 'student' => 'student.php'];
+const SPP_ROLES = ['lecturer', 'advisor', 'student', 'admin'];
+// Admin accounts are provisioned privately; never through public registration.
+const SPP_REGISTRATION_ROLES = ['lecturer', 'advisor', 'student'];
+const SPP_HOME = ['lecturer' => 'lecturer.php', 'advisor' => 'advisor.php', 'student' => 'student.php', 'admin' => 'admin.php'];
 const SPP_ROLE_BADGE = [
     'lecturer' => '👨‍🏫 Lecturer',
     'advisor'  => '🧑‍💼 Academic Advisor',
     'student'  => '🎓 Student',
+    'admin'    => '🛡️ Admin',
 ];
 const SPP_ID_LABEL = [
     'lecturer' => 'Lecturer ID',
     'advisor'  => 'Advisor ID',
     'student'  => 'Matric Number',
+    'admin'    => 'Admin ID',
 ];
 // Student ID (matric number): B + faculty code 00-15 + enrolment year (2 digits) + 5-digit running number, e.g. B152510001
 const SPP_STUDENT_ID_PATTERN = '/^B(0[0-9]|1[0-5])[0-9]{2}[0-9]{5}$/';
@@ -363,7 +367,7 @@ function duplicate_key_error(PDOException $ex): ?array
  */
 function dashboard_boot_script(array $user): string
 {
-    $advisors = db()->query("SELECT user_id, full_name FROM users WHERE role = 'advisor' ORDER BY full_name")->fetchAll();
+    $advisors = $user['role'] === 'admin' ? [] : db()->query("SELECT user_id, full_name FROM users WHERE role = 'advisor' ORDER BY full_name")->fetchAll();
     $payload = [
         'loggedIn' => true,
         'role'     => $user['role'],

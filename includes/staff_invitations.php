@@ -37,7 +37,7 @@ function staff_invitation_id(string $id): string
     return strtoupper(trim($id));
 }
 
-/** Caller is an authenticated advisor; the plaintext code is returned once, never stored. */
+/** Caller is an authenticated admin; the plaintext code is returned once, never stored. */
 function staff_invitation_create(PDO $pdo, int $issuer, string $role, string $id, string $email): string
 {
     if (!in_array($role, ['lecturer', 'advisor'], true)) throw new InvalidArgumentException('Invalid staff role.');
@@ -58,7 +58,7 @@ function staff_invitation_consume(PDO $pdo, string $code, string $role, string $
     if (!in_array($role, ['lecturer', 'advisor'], true) || !staff_invitation_valid_format($code)) return false;
     $now = time();
     $st = $pdo->prepare("UPDATE spp_staff_invitations AS i
-        INNER JOIN users AS issuer ON issuer.id = i.created_by AND issuer.role = 'advisor'
+        INNER JOIN users AS issuer ON issuer.id = i.created_by AND issuer.role = 'admin'
         SET i.used_at = ?
         WHERE i.code_hash = ? AND i.role = ? AND i.staff_id = ? AND i.email = ?
         AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?");
@@ -66,24 +66,31 @@ function staff_invitation_consume(PDO $pdo, string $code, string $role, string $
     return $st->rowCount() === 1;
 }
 
-function staff_invitation_list(PDO $pdo, int $issuer): array
+/** Admins can inspect all invitations, including the historical advisor-issued codes. */
+function staff_invitation_list(PDO $pdo): array
 {
     staff_invitation_schema($pdo);
-    $st = $pdo->prepare("SELECT id, staff_id, email, role, created_at, expires_at,
-        CASE WHEN used_at IS NOT NULL THEN 'Used'
-            WHEN revoked_at IS NOT NULL THEN 'Revoked'
-            WHEN expires_at <= ? THEN 'Expired' ELSE 'Active' END AS status
-        FROM spp_staff_invitations WHERE created_by = ? ORDER BY id DESC LIMIT 100");
-    $st->execute([time(), $issuer]);
+    $st = $pdo->prepare("SELECT i.id, i.staff_id, i.email, i.role, i.created_at, i.expires_at,
+        issuer.user_id AS issuer_id,
+        CASE WHEN i.used_at IS NOT NULL THEN 'Used'
+            WHEN i.revoked_at IS NOT NULL THEN 'Revoked'
+            WHEN i.expires_at <= ? THEN 'Expired'
+            WHEN issuer.id IS NULL OR issuer.role <> 'admin' THEN 'Revoked'
+            ELSE 'Active' END AS status
+        FROM spp_staff_invitations i
+        LEFT JOIN users issuer ON issuer.id = i.created_by
+        ORDER BY i.id DESC LIMIT 100");
+    $st->execute([time()]);
     return $st->fetchAll();
 }
 
-function staff_invitation_revoke(PDO $pdo, int $issuer, int $id): bool
+/** All admins are authorised to revoke any outstanding staff invitation. */
+function staff_invitation_revoke(PDO $pdo, int $id): bool
 {
     staff_invitation_schema($pdo);
     $now = time();
     $st = $pdo->prepare('UPDATE spp_staff_invitations SET revoked_at = ?
-        WHERE id = ? AND created_by = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?');
-    $st->execute([$now, $id, $issuer, $now]);
+        WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?');
+    $st->execute([$now, $id, $now]);
     return $st->rowCount() === 1;
 }

@@ -337,7 +337,7 @@ CREATE TABLE `users` (
   `email` varchar(254) NOT NULL,
   `phone` varchar(20) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
-  `role` enum('lecturer','advisor','student') NOT NULL,
+  `role` enum('lecturer','advisor','student','admin') NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

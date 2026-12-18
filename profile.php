@@ -1,6 +1,6 @@
 <?php
 /**
- * Edit profile - available to every role (student, lecturer, advisor).
+ * Edit profile - available to every role (student, lecturer, advisor, admin).
  * Two forms on one page: profile details, and change password.
  */
 require __DIR__ . '/includes/bootstrap.php';

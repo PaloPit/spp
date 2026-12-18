@@ -1,12 +1,12 @@
 <?php
-/** Read-only account overview for the authenticated student, lecturer or advisor. */
+/** Read-only account overview for the authenticated student, lecturer advisor or admin. */
 require __DIR__ . '/includes/bootstrap.php';
 $user = require_login();
 
 $role = (string) $user['role'];
 $home = SPP_HOME[$role];
 $idLabel = SPP_ID_LABEL[$role];
-$roleLabel = ['student' => 'Student', 'lecturer' => 'Lecturer', 'advisor' => 'Academic Advisor'][$role];
+$roleLabel = ['student' => 'Student', 'lecturer' => 'Lecturer', 'advisor' => 'Academic Advisor', 'admin' => 'Admin'][$role];
 $semester = (string) ($SPP_CONFIG['default_semester'] ?? date('Y') . '/1');
 $created = strtotime((string) $user['created_at']);
 $joined = $created !== false ? date('d M Y', $created) : 'Not recorded';
@@ -149,7 +149,7 @@ function profile_detail(string $label, $value, string $missing = 'Not recorded')
     <div class="view active">
       <header class="page-header">
         <h1>👤 My Profile</h1>
-        <p>View your account and <?= $role === 'student' ? 'academic' : ($role === 'lecturer' ? 'teaching' : 'advising') ?> details.</p>
+        <p>View your account and <?= $role === 'student' ? 'academic' : ($role === 'lecturer' ? 'teaching' : ($role === 'advisor' ? 'advising' : 'administrative')) ?> details.</p>
       </header>
       <section class="card profile-hero" aria-label="Account summary">
         <div class="profile-avatar" aria-hidden="true"><?= e($initials) ?></div>
@@ -178,7 +178,8 @@ function profile_detail(string $label, $value, string $missing = 'Not recorded')
           <h2 class="card-title">
             <?php if ($role === 'student'): ?>🎓 Academic Information
             <?php elseif ($role === 'lecturer'): ?>👨‍🏫 Teaching Information
-            <?php else: ?>🧑‍💼 Advising Information<?php endif; ?>
+            <?php elseif ($role === 'advisor'): ?>🧑‍💼 Advising Information
+            <?php else: ?>🛡️ Administration<?php endif; ?>
           </h2>
           <?php if ($roleDataError): ?>
             <p role="alert" class="alert alert-warning">Your role details could not be loaded. Please try again later.</p>
@@ -206,13 +207,18 @@ function profile_detail(string $label, $value, string $missing = 'Not recorded')
               <?php profile_detail('Unique Students This Semester', $studentCount); ?>
             </dl>
             <a class="btn btn-ghost btn-sm profile-dashboard-link" href="<?= e($home) ?>">Open Lecturer Dashboard</a>
-          <?php else: ?>
+          <?php elseif ($role === 'advisor'): ?>
             <dl class="profile-details">
               <?php profile_detail('Current Semester', $semester); ?>
               <?php profile_detail('Assigned Advisees', $adviseeCount); ?>
               <?php profile_detail('Advisees Enrolled This Semester', $enrolledAdvisees); ?>
             </dl>
             <a class="btn btn-ghost btn-sm profile-dashboard-link" href="<?= e($home) ?>">Open Advisor Dashboard</a>
+          <?php else: ?>
+            <dl class="profile-details">
+              <?php profile_detail('Responsibilities', 'Staff invitations and shared subject catalogue'); ?>
+            </dl>
+            <a class="btn btn-ghost btn-sm profile-dashboard-link" href="<?= e($home) ?>">Open Admin Dashboard</a>
           <?php endif; ?>
         </section>
       </div>

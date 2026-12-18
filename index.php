@@ -9,12 +9,13 @@ no_cache_headers();
 $flash   = flash_get();
 $mode    = ($flash['mode'] ?? 'login') === 'register' ? 'register' : 'login';
 $role    = in_array($flash['role'] ?? '', SPP_ROLES, true) ? $flash['role'] : 'lecturer';
-$regRole = $mode === 'register' ? $role : 'student';
+$regRole = $mode === 'register' && in_array($role, SPP_REGISTRATION_ROLES, true) ? $role : 'student';
 $old     = $flash['old'] ?? [];
 $errors  = $flash['errors'] ?? [];
 $success = $flash['success'] ?? '';
 
 $placeholders = [
+    'admin'    => ['id' => 'e.g. ADMIN001', 'name' => 'System Administrator'],
     'lecturer' => ['id' => 'e.g. ST0001', 'name' => 'e.g. Dr. Ahmad'],
     'advisor'  => ['id' => 'e.g. AD0001',  'name' => 'e.g. Dr. Hassan Omar'],
     'student'  => ['id' => 'e.g. '.SPP_STUDENT_ID_EXAMPLE, 'name' => 'e.g. Ali bin Abu'],
@@ -57,7 +58,7 @@ function inv(array $errors, string $field): string
     <form id="login-panel" class="<?= $mode === 'login' ? '' : 'hidden' ?>" method="post" action="login.php" novalidate>
       <?= csrf_field() ?>
       <input type="hidden" name="role" value="<?= e($mode === 'login' ? $role : 'lecturer') ?>" data-role-input />
-      <div class="role-tabs">
+      <div class="role-tabs login-role-tabs">
         <?php foreach (SPP_ROLES as $r): ?>
           <button type="button" class="role-tab <?= $mode === 'login' && $role === $r ? 'active' : '' ?>" data-role="<?= $r ?>"
                   data-id-label="<?= e(SPP_ID_LABEL[$r]) ?>" data-id-ph="<?= e($placeholders[$r]['id']) ?>"
@@ -74,9 +75,9 @@ function inv(array $errors, string $field): string
              value="<?= e($mode === 'login' ? ($old['user_id'] ?? '') : '') ?>" required />
       <label for="login-pass">Password</label>
       <input type="password" id="login-pass" name="password" autocomplete="current-password" placeholder="Enter password" required />
-      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="🔐 Sign In as ">🔐 Sign In as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$mode === 'login' ? $role : 'lecturer']) ?></button>
+      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="🔐 Sign In as ">🔐 Sign In as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student', 'admin' => 'Admin'][$mode === 'login' ? $role : 'lecturer']) ?></button>
       <p class="demo-hint mt-2"><a href="recover.php">Forgot password? Use recovery code</a></p>
-      <p class="demo-hint mt-2">New here? Register as a student or use an invitation from your academic advisor.</p>
+      <p class="demo-hint mt-2">New here? Register as a student or use a staff invitation from the admin.</p>
     </form>
 
     <!-- REGISTER -->
@@ -84,7 +85,7 @@ function inv(array $errors, string $field): string
       <?= csrf_field() ?>
       <input type="hidden" name="role" value="<?= e($regRole) ?>" data-role-input />
       <div class="role-tabs">
-        <?php foreach (SPP_ROLES as $r): ?>
+        <?php foreach (SPP_REGISTRATION_ROLES as $r): ?>
           <button type="button" class="role-tab <?= $regRole === $r ? 'active' : '' ?>" data-role="<?= $r ?>"
                   data-id-label="<?= e(SPP_ID_LABEL[$r]) ?>"
                   data-id-ph="<?= e($placeholders[$r]['id']) ?>" data-name-ph="<?= e($placeholders[$r]['name']) ?>"
@@ -119,7 +120,7 @@ function inv(array $errors, string $field): string
       <div data-staff-invite <?= $regRole === 'student' ? 'hidden' : '' ?>>
         <label for="reg-invite">Staff Invitation Code</label>
         <input type="password" id="reg-invite" name="invitation_code"<?= inv($errors, 'invitation_code') ?> autocomplete="off" maxlength="64" placeholder="Enter your private invitation code" <?= $regRole === 'student' ? 'disabled' : 'required' ?> />
-        <p class="form-hint" style="margin:-0.5rem 0 0.9rem">Request an invitation from an academic advisor. Use the staff ID and email they authorised.</p>
+        <p class="form-hint" style="margin:-0.5rem 0 0.9rem">Request an invitation from the admin. Use the staff ID and email they authorised.</p>
       </div>
 
       <label for="reg-pass">Create Password</label>
@@ -127,7 +128,7 @@ function inv(array $errors, string $field): string
       <label for="reg-pass2">Confirm Password</label>
       <input type="password" id="reg-pass2" name="password2"<?= inv($errors, 'password2') ?> autocomplete="new-password" placeholder="Re-enter password" required />
 
-      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student'][$regRole]) ?></button>
+      <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student', 'admin' => 'Admin'][$regRole]) ?></button>
     </form>
   </div>
 </div>

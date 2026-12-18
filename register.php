@@ -9,7 +9,7 @@ if (!is_post()) {
 }
 
 $role = post('role');
-if (!in_array($role, SPP_ROLES, true)) {
+if (!in_array($role, SPP_REGISTRATION_ROLES, true)) {
     flash_set(['mode' => 'register', 'role' => 'student', 'errors' => ['_' => 'Please choose a valid account type.']]);
     redirect('index.php');
 }
@@ -63,7 +63,7 @@ if ($userId === '') {
 $staff = $role !== 'student';
 $invitation = $staff ? post('invitation_code') : '';
 if ($staff && !staff_invitation_valid_format($invitation)) {
-    $errors['invitation_code'] = 'Enter a valid invitation code from an academic advisor.';
+    $errors['invitation_code'] = 'Enter a valid invitation code from the admin.';
 }
 
 $pw = post_raw('password');

@@ -1897,3 +1897,14 @@ a.mb-btn {
 a.btn {
   text-decoration: none;
 }
+
+
+/* Four role choices on sign in; registration still offers only three. */
+.login-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.login-role-tabs .role-tab { min-width: 0; }
+@media (max-width: 480px) {
+  .login-role-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

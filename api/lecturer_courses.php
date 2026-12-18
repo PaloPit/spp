@@ -4,7 +4,7 @@
  * The same subject may have multiple rows in courses (same code/name), one per lecturer.
  * GET -> {ok, mine:[class offerings], catalog:[distinct subjects]}
  * POST add -> claim an unassigned subject row or create a lecturer-specific copy.
- * New catalogue subjects are created by academic advisors via advisor_courses.php.
+ * New catalogue subjects are created by administrators via admin_courses.php.
  * POST remove -> stop teaching only this lecturer's offering.
  */
 require __DIR__ . '/../includes/bootstrap.php';
@@ -60,7 +60,7 @@ if (is_post()) {
     }
 
     if ($action === 'create') {
-        api_error('Only academic advisors can create new courses. Please choose an existing course from the catalogue.', 403);
+        api_error('Only administrators can create new courses. Please choose an existing course from the catalogue.', 403);
     }
 
     if ($action === 'remove') {
