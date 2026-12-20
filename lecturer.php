@@ -80,9 +80,8 @@ $user = require_role('lecturer');
 
       <div class="card" id="student-support-centre">
         <div class="card-title">🎯 Student Support Centre <span id="support-semester" class="badge" style="margin-left:auto"></span></div>
-        <div class="card-subtitle" style="margin-bottom:0.8rem">View your students’ subject results, identify coursework that needs attention and record academic follow-ups.</div>
-        <div id="support-alert" role="status" aria-live="polite"></div>
-        <div class="metric-grid" id="support-metrics" aria-live="polite"></div>
+        <div class="card-subtitle" style="margin-bottom:0.8rem">View your students’ subject results and identify coursework that needs attention.</div>
+        <div class="metric-grid" id="support-metrics" style="grid-template-columns:repeat(2,minmax(0,1fr))" aria-live="polite"></div>
         <p class="form-hint" style="margin:0.5rem 0 1rem">Predicted marks and risk levels are estimates, not final results.</p>
         <div class="roster-toolbar" style="align-items:flex-end">
           <div class="search-box">
@@ -101,42 +100,12 @@ $user = require_role('lecturer');
               <option value="medium">Medium risk</option>
               <option value="low">Low risk</option>
               <option value="missing">Pending marks</option>
-              <option value="followups">Follow-up history</option>
             </select>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" onclick="loadSupportCentre(0)">Refresh</button>
         </div>
         <div id="support-table" class="table-wrap" aria-live="polite"><p class="card-subtitle">Loading student support records…</p></div>
         <div id="support-pager" style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;margin:0.75rem 0;font-size:0.8rem;color:var(--text3)"></div>
-        <section id="support-editor" class="hidden" style="border-top:1px solid var(--border);padding-top:1rem;margin-top:1rem">
-          <div class="card-title"><span id="support-editor-title">📝 Record academic follow-up</span> <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="closeSupportEditor()">Close</button></div>
-          <p id="support-selected" style="font-weight:600;margin-bottom:0.75rem"></p>
-          <div id="support-editor-alert" role="status"></div>
-          <form id="support-form" onsubmit="event.preventDefault();saveSupportFollowup()">
-            <div class="form-row">
-              <div><label for="support-action">Support action</label>
-                <select id="support-action" required>
-                  <option value="consultation">Consultation</option>
-                  <option value="exercises">Additional exercises</option>
-                  <option value="revision">Revision materials</option>
-                  <option value="advisor">Refer to academic advisor</option>
-                  <option value="other">Other academic support</option>
-                </select></div>
-              <div><label for="support-status">Status</label>
-                <select id="support-status" required>
-                  <option value="pending">Pending</option>
-                  <option value="in_progress">In progress</option>
-                  <option value="followed_up">Followed up</option>
-                </select></div>
-            </div>
-            <label for="support-note">Academic note (optional)</label>
-            <textarea id="support-note" rows="3" maxlength="500" placeholder="Record the support provided or next steps."></textarea>
-            <p class="form-hint">Academic notes stay in your follow-up history. Selecting a referral does not automatically send a message.</p>
-            <button type="submit" id="support-save" class="btn btn-primary">💾 Save Follow-up</button>
-          </form>
-          <div class="card-title" style="margin-top:1.25rem">Follow-up History</div>
-          <div id="support-history" aria-live="polite"></div>
-        </section>
       </div>
 
     </div>

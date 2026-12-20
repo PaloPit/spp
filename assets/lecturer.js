@@ -93,25 +93,10 @@ function renderImportance() {
 // ============================================================
 // STUDENT SUPPORT CENTRE (api/lecturer_support.php)
 // ============================================================
-const SUPPORT = { rows: [], offset: 0, total: 0, limit: 15, seq: 0, selected: null, historySeq: 0 };
-const SUPPORT_ACTION_LABELS = {
-  consultation: 'Consultation', exercises: 'Additional exercises', revision: 'Revision materials',
-  advisor: 'Refer to academic advisor', other: 'Other academic support'
-};
-const SUPPORT_STATUS_LABELS = {
-  not_started: 'Not started', pending: 'Pending', in_progress: 'In progress', followed_up: 'Followed up'
-};
-const SUPPORT_STATUS_COLORS = { not_started: 'var(--text3)', pending: 'var(--yellow)', in_progress: 'var(--primary)', followed_up: 'var(--green)' };
-
-function supportStatusBadge(status) {
-  const label = SUPPORT_STATUS_LABELS[status] || 'Not started';
-  const color = SUPPORT_STATUS_COLORS[status] || 'var(--text3)';
-  return `<span class="badge" style="color:${color}">${esc(label)}</span>`;
-}
+const SUPPORT = { rows: [], offset: 0, total: 0, limit: 15, seq: 0 };
 
 const searchSupportCentre = debounce(() => loadSupportCentre(0), 250);
 function changeSupportSemester() {
-  closeSupportEditor();
   SUPPORT.rows = [];
   $('support-pager').innerHTML = '';
   $('support-table').textContent = 'Loading student support records…';
@@ -143,8 +128,7 @@ async function loadSupportCentre(offset = 0) {
     const n = x => Number.isSafeInteger(Number(x)) && Number(x) >= 0 ? Number(x) : 0;
     $('support-metrics').innerHTML = [
       card('🚨', 'High-risk students', n(count.highRiskStudents), 'Unique students in your classes'),
-      card('📝', 'Pending marks', n(count.pendingMarks), 'Subject enrollments missing coursework'),
-      card('📋', 'Open follow-ups', count.openFollowups == null ? '—' : n(count.openFollowups), 'Subject follow-ups pending or in progress')
+      card('📝', 'Pending marks', n(count.pendingMarks), 'Subject enrollments missing coursework')
     ].join('');
     renderSupportTable();
   } catch (e) {
@@ -159,16 +143,15 @@ async function loadSupportCentre(offset = 0) {
 function renderSupportTable() {
   const rows = SUPPORT.rows;
   $('support-table').innerHTML = rows.length ? `
-    <table style="width:100%;min-width:1000px;border-collapse:collapse">
-      <thead><tr><th>Student</th><th>Subject</th><th>Advisor</th><th>Attendance</th><th>Predicted Final</th><th>Risk &amp; Issue</th><th>Follow-up</th><th>Actions</th></tr></thead>
+    <table style="width:100%;min-width:880px;border-collapse:collapse">
+      <thead><tr><th>Student</th><th>Subject</th><th>Advisor</th><th>Attendance</th><th>Predicted Final</th><th>Risk &amp; Issue</th><th>Action</th></tr></thead>
       <tbody>${rows.map(r => {
         const risk = r.risk ? riskBadge(r.risk) : r.pendingMarks ? '<span class="badge">Awaiting marks</span>' : '—';
         const id = Number(r.enrollmentId);
         const detail = r.department ? `<div style="font-size:0.75rem;color:var(--text3)">${esc(r.department)}</div>` : '';
         const prediction = r.predictedTotal != null ? `<strong>${fmt(r.predictedTotal)}/100</strong><div>${gradeBadge(r.predictedGrade)}</div>` : '—';
-        const diagnosis = !r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportDiagnostic(${id})">🔍 Diagnose</button>` : '';
-        const followup = r.canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="openSupportEditor(${id})">Follow up</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportEditor(${id})">History</button>`;
-        const marks = r.canEdit && r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportMarks(${id})">Add marks</button>` : '';
+        const diagnosis = !r.pendingMarks ? `<button type="button" class="btn btn-primary btn-sm" onclick="openSupportDiagnostic(${id})">🔍 Diagnose</button>` : '';
+        const marks = r.canEdit && r.pendingMarks ? `<button type="button" class="btn btn-primary btn-sm" onclick="openSupportMarks(${id})">Add marks</button>` : '';
         return `<tr>
           <td><strong>${esc(r.name)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.matric)}</div>${detail}</td>
           <td><strong>${esc(r.code)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.courseName)}</div></td>
@@ -176,8 +159,7 @@ function renderSupportTable() {
           <td>${r.attendance != null ? fmt(r.attendance) + '%' : '—'}</td>
           <td>${prediction}</td>
           <td>${risk}<div style="font-size:0.78rem;margin-top:0.3rem">${esc(r.issue)}</div></td>
-          <td>${supportStatusBadge(r.status)}${r.actionType ? `<div style="font-size:0.75rem;color:var(--text3)">${esc(SUPPORT_ACTION_LABELS[r.actionType] || 'Support')}</div>` : ''}</td>
-          <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;min-width:115px">${diagnosis}${followup}${marks}</div></td></tr>`;
+          <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;min-width:115px">${diagnosis || marks || '—'}</div></td></tr>`;
       }).join('')}</tbody>
     </table>` : emptyNote('No records match this filter. Try All students or a different search.');
   const from = SUPPORT.total ? SUPPORT.offset + 1 : 0;
@@ -187,75 +169,6 @@ function renderSupportTable() {
       <button type="button" class="btn btn-ghost btn-sm" ${SUPPORT.offset <= 0 ? 'disabled' : ''} onclick="loadSupportCentre(${Math.max(0, SUPPORT.offset - SUPPORT.limit)})">← Previous</button>
       <button type="button" class="btn btn-ghost btn-sm" ${to >= SUPPORT.total ? 'disabled' : ''} onclick="loadSupportCentre(${SUPPORT.offset + SUPPORT.limit})">Next →</button>
     </span>`;
-}
-
-function closeSupportEditor() {
-  SUPPORT.selected = null;
-  SUPPORT.historySeq++;
-  $('support-editor').classList.add('hidden');
-  $('support-form').reset();
-  $('support-history').innerHTML = '';
-  $('support-editor-alert').innerHTML = '';
-}
-
-function openSupportEditor(id) {
-  const row = SUPPORT.rows.find(r => Number(r.enrollmentId) === Number(id));
-  if (!row) return;
-  SUPPORT.selected = row;
-  $('support-form').reset();
-  $('support-form').classList.toggle('hidden', !row.canEdit);
-  $('support-editor-title').textContent = row.canEdit ? '📝 Record academic follow-up' : '📝 Previous semester follow-up history';
-  $('support-selected').textContent = row.name + ' (' + row.matric + ') · ' + row.code + ' – ' + row.courseName;
-  $('support-action').value = SUPPORT_ACTION_LABELS[row.actionType] ? row.actionType : 'consultation';
-  $('support-status').value = row.status !== 'not_started' && SUPPORT_STATUS_LABELS[row.status] ? row.status : 'pending';
-  $('support-editor-alert').innerHTML = '';
-  $('support-editor').classList.remove('hidden');
-  loadSupportHistory(id);
-  $('support-editor').scrollIntoView({behavior:'smooth', block:'start'});
-  if (row.canEdit) $('support-action').focus({preventScroll:true});
-}
-
-async function loadSupportHistory(id) {
-  const seq = ++SUPPORT.historySeq;
-  const el = $('support-history');
-  el.textContent = 'Loading follow-up history…';
-  try {
-    const d = await api('lecturer_support.php?history=' + encodeURIComponent(id));
-    if (seq !== SUPPORT.historySeq || !SUPPORT.selected || Number(SUPPORT.selected.enrollmentId) !== Number(id)) return;
-    const history = Array.isArray(d.history) ? d.history : [];
-    el.innerHTML = history.length ? history.map(h => `<div class="rec-card">
-      <span class="rec-icon">📝</span><div>
-        <strong>${esc(SUPPORT_ACTION_LABELS[h.action_type] || 'Academic support')}</strong> ${supportStatusBadge(h.status)}
-        <div style="font-size:0.75rem;color:var(--text3)">${esc(h.created_at)}</div>
-        ${h.note ? `<div style="white-space:pre-wrap;margin-top:0.25rem">${esc(h.note)}</div>` : ''}
-      </div></div>`).join('') : emptyNote('No follow-up has been recorded for this subject.');
-  } catch (e) {
-    if (seq === SUPPORT.historySeq) el.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
-  }
-}
-
-async function saveSupportFollowup() {
-  const row = SUPPORT.selected;
-  const btn = $('support-save');
-  if (!row || !row.canEdit || btn.disabled) return;
-  const id = row.enrollmentId;
-  btn.disabled = true;
-  try {
-    const d = await api('lecturer_support.php', {body:{
-      action:'save', enrollmentId:id, actionType:$('support-action').value,
-      status:$('support-status').value, note:$('support-note').value.trim()
-    }});
-    if (SUPPORT.selected && Number(SUPPORT.selected.enrollmentId) === Number(id)) {
-      $('support-note').value = '';
-      showAlert('support-editor-alert','success','✅ ' + esc(d.message));
-      await loadSupportHistory(id);
-    }
-    await loadSupportCentre(SUPPORT.offset);
-  } catch (e) {
-    if (SUPPORT.selected && Number(SUPPORT.selected.enrollmentId) === Number(id)) {
-      showAlert('support-editor-alert','error',fieldErrorsHtml(e));
-    } else showAlert('support-alert','error','⚠️ ' + esc(e.message));
-  } finally { btn.disabled = false; }
 }
 
 function openSupportMarks(id) {
