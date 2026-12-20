@@ -80,24 +80,30 @@ $user = require_role('lecturer');
 
       <div class="card" id="student-support-centre">
         <div class="card-title">🎯 Student Support Centre <span id="support-semester" class="badge" style="margin-left:auto"></span></div>
-        <div class="card-subtitle" style="margin-bottom:0.8rem">Identify coursework that needs attention and record academic follow-ups for your own students.</div>
+        <div class="card-subtitle" style="margin-bottom:0.8rem">View your students’ subject results, identify coursework that needs attention and record academic follow-ups.</div>
         <div id="support-alert" role="status" aria-live="polite"></div>
         <div class="metric-grid" id="support-metrics" aria-live="polite"></div>
         <p class="form-hint" style="margin:0.5rem 0 1rem">Use predicted risk to guide a conversation, not as a final verdict. Predicted improvement compares saved estimates from the same model, not confirmed final grades.</p>
         <div class="roster-toolbar" style="align-items:flex-end">
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input type="search" id="support-search" aria-label="Search support records" placeholder="Search student, matric no or subject..." oninput="searchSupportCentre()" />
+            <input type="search" id="support-search" aria-label="Search students, subjects, departments or advisors" placeholder="Search name, matric no, subject, advisor..." oninput="searchSupportCentre()" />
+          </div>
+          <div>
+            <label for="support-semester-select">Semester</label>
+            <select id="support-semester-select" onchange="changeSupportSemester()" style="margin-bottom:0"><option value="">Current semester</option></select>
           </div>
           <div>
             <label for="support-filter">Show</label>
             <select id="support-filter" onchange="loadSupportCentre(0)" style="margin-bottom:0">
+              <option value="all">All students</option>
               <option value="attention">Needs attention</option>
               <option value="high">High risk</option>
+              <option value="medium">Medium risk</option>
+              <option value="low">Low risk</option>
               <option value="missing">Pending marks</option>
               <option value="improving">Predicted improvement</option>
               <option value="followups">Follow-up history</option>
-              <option value="all">All students</option>
             </select>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" onclick="loadSupportCentre(0)">Refresh</button>
@@ -105,7 +111,7 @@ $user = require_role('lecturer');
         <div id="support-table" class="table-wrap" aria-live="polite"><p class="card-subtitle">Loading student support records…</p></div>
         <div id="support-pager" style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;margin:0.75rem 0;font-size:0.8rem;color:var(--text3)"></div>
         <section id="support-editor" class="hidden" style="border-top:1px solid var(--border);padding-top:1rem;margin-top:1rem">
-          <div class="card-title">📝 Record academic follow-up <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="closeSupportEditor()">Close</button></div>
+          <div class="card-title"><span id="support-editor-title">📝 Record academic follow-up</span> <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="closeSupportEditor()">Close</button></div>
           <p id="support-selected" style="font-weight:600;margin-bottom:0.75rem"></p>
           <div id="support-editor-alert" role="status"></div>
           <form id="support-form" onsubmit="event.preventDefault();saveSupportFollowup()">
@@ -135,29 +141,6 @@ $user = require_role('lecturer');
         </section>
       </div>
 
-      <div class="card">
-        <div class="card-title">📋 Student Roster</div>
-        <div class="roster-toolbar">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input type="text" id="roster-search" placeholder="Search by name, matric no, department, course, advisor..." oninput="onRosterSearch()" />
-            <button id="clear-search" class="clear-btn hidden" onclick="clearRosterSearch()" title="Clear search">✕</button>
-          </div>
-          <div class="filter-row" style="margin-bottom:0">
-            <span style="font-size:0.8rem;color:var(--text3);align-self:center">Risk:</span>
-            <span class="filter-chip chip-high on" id="chip-high" onclick="toggleChip('high')">🔴 High</span>
-            <span class="filter-chip chip-med on"  id="chip-med"  onclick="toggleChip('med')">🟡 Medium</span>
-            <span class="filter-chip chip-low on"  id="chip-low"  onclick="toggleChip('low')">🟢 Low</span>
-          </div>
-        </div>
-        <div class="table-wrap records-table-wrap">
-          <table id="roster-table">
-            <thead><tr><th>Matric No</th><th>Student Name</th><th>Department</th><th>Advisor</th><th>Courses</th><th>Attendance</th><th>Predicted Final</th><th>Risk</th><th>Action</th></tr></thead>
-            <tbody id="roster-tbody"></tbody>
-          </table>
-        </div>
-        <div id="roster-pager" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-top:0.9rem;font-size:0.8rem;color:var(--text3)"></div>
-      </div>
     </div>
 
     <!-- VIEW: My Courses -->
@@ -277,6 +260,7 @@ $user = require_role('lecturer');
         <h1>🔍 Individual Student Diagnostic</h1>
         <p>Select a student and course, move the sliders, and see the model's risk prediction update (what-if only, nothing is saved).</p>
       </div>
+      <div id="diag-alert" role="status"></div>
       <div class="card mb-4">
         <div class="form-row" style="align-items:flex-end">
           <div>

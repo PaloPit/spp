@@ -5,10 +5,7 @@
 // ============================================================
 const AUTH_OK = requireRole('lecturer');
 
-const PAGE_SIZE = 25;
 let SUMMARY = null;
-let ROSTER_OFFSET = 0, ROSTER_TOTAL = 0, rosterSeq = 0;
-let activeChips = { high: true, med: true, low: true };
 
 let exportCoursesLoaded = false;
 async function toggleExportPanel(show = null) {
@@ -76,7 +73,6 @@ async function renderOverview() {
   donut('pieChart', s.high, s.medium, s.low, '60%', 12);
   renderImportance();
   loadSupportCentre(0);
-  loadRoster(0);
 }
 
 function renderImportance() {
@@ -114,10 +110,18 @@ function supportStatusBadge(status) {
 }
 
 const searchSupportCentre = debounce(() => loadSupportCentre(0), 250);
+function changeSupportSemester() {
+  closeSupportEditor();
+  SUPPORT.rows = [];
+  $('support-pager').innerHTML = '';
+  $('support-table').textContent = 'Loading student support records…';
+  loadSupportCentre(0);
+}
 async function loadSupportCentre(offset = 0) {
   const seq = ++SUPPORT.seq;
   const params = new URLSearchParams({
     filter: $('support-filter').value,
+    semester: $('support-semester-select').value,
     q: $('support-search').value.trim(), offset: Math.max(0, offset)
   });
   try {
@@ -128,6 +132,10 @@ async function loadSupportCentre(offset = 0) {
     SUPPORT.total = Number(d.total) || 0;
     SUPPORT.limit = Number(d.limit) || 15;
     $('support-semester').textContent = d.semester;
+    const semesterSelect = $('support-semester-select');
+    const semesters = Array.isArray(d.semesters) ? d.semesters : [d.semester];
+    semesterSelect.innerHTML = semesters.map(term => `<option value="${esc(term)}">${esc(term)}${term === d.currentSemester ? ' (Current)' : ''}</option>`).join('');
+    semesterSelect.value = d.semester;
     const count = d.summary || {};
     const card = (icon, label, value, sub) => `<div class="metric-card">
       <div class="m-icon">${icon}</div><div class="m-label">${label}</div>
@@ -152,20 +160,25 @@ async function loadSupportCentre(offset = 0) {
 function renderSupportTable() {
   const rows = SUPPORT.rows;
   $('support-table').innerHTML = rows.length ? `
-    <table style="width:100%;border-collapse:collapse">
-      <thead><tr><th>Student</th><th>Subject</th><th>Issue</th><th>Follow-up</th><th>Action</th></tr></thead>
+    <table style="width:100%;min-width:1000px;border-collapse:collapse">
+      <thead><tr><th>Student</th><th>Subject</th><th>Advisor</th><th>Attendance</th><th>Predicted Final</th><th>Risk &amp; Issue</th><th>Follow-up</th><th>Actions</th></tr></thead>
       <tbody>${rows.map(r => {
         const risk = r.risk ? riskBadge(r.risk) : r.pendingMarks ? '<span class="badge">Awaiting marks</span>' : '—';
         const id = Number(r.enrollmentId);
+        const detail = r.department ? `<div style="font-size:0.75rem;color:var(--text3)">${esc(r.department)}</div>` : '';
+        const prediction = r.predictedTotal != null ? `<strong>${fmt(r.predictedTotal)}/100</strong><div>${gradeBadge(r.predictedGrade)}</div>` : '—';
+        const diagnosis = !r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportDiagnostic(${id})">🔍 Diagnose</button>` : '';
+        const followup = r.canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="openSupportEditor(${id})">Follow up</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportEditor(${id})">History</button>`;
+        const marks = r.canEdit && r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportMarks(${id})">Add marks</button>` : '';
         return `<tr>
-          <td><strong>${esc(r.name)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.matric)}</div></td>
+          <td><strong>${esc(r.name)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.matric)}</div>${detail}</td>
           <td><strong>${esc(r.code)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.courseName)}</div></td>
+          <td>${esc(r.advisorName) || '—'}</td>
+          <td>${r.attendance != null ? fmt(r.attendance) + '%' : '—'}</td>
+          <td>${prediction}</td>
           <td>${risk}<div style="font-size:0.78rem;margin-top:0.3rem">${esc(r.issue)}</div></td>
           <td>${supportStatusBadge(r.status)}${r.actionType ? `<div style="font-size:0.75rem;color:var(--text3)">${esc(SUPPORT_ACTION_LABELS[r.actionType] || 'Support')}</div>` : ''}</td>
-          <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openSupportEditor(${id})">Follow up</button>
-            ${r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportMarks(${id})">Add marks</button>` : ''}
-          </div></td></tr>`;
+          <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;min-width:115px">${diagnosis}${followup}${marks}</div></td></tr>`;
       }).join('')}</tbody>
     </table>` : emptyNote('No records match this filter. Try All students or a different search.');
   const from = SUPPORT.total ? SUPPORT.offset + 1 : 0;
@@ -191,6 +204,8 @@ function openSupportEditor(id) {
   if (!row) return;
   SUPPORT.selected = row;
   $('support-form').reset();
+  $('support-form').classList.toggle('hidden', !row.canEdit);
+  $('support-editor-title').textContent = row.canEdit ? '📝 Record academic follow-up' : '📝 Previous semester follow-up history';
   $('support-selected').textContent = row.name + ' (' + row.matric + ') · ' + row.code + ' – ' + row.courseName;
   $('support-action').value = SUPPORT_ACTION_LABELS[row.actionType] ? row.actionType : 'consultation';
   $('support-status').value = row.status !== 'not_started' && SUPPORT_STATUS_LABELS[row.status] ? row.status : 'pending';
@@ -198,7 +213,7 @@ function openSupportEditor(id) {
   $('support-editor').classList.remove('hidden');
   loadSupportHistory(id);
   $('support-editor').scrollIntoView({behavior:'smooth', block:'start'});
-  $('support-action').focus({preventScroll:true});
+  if (row.canEdit) $('support-action').focus({preventScroll:true});
 }
 
 async function loadSupportHistory(id) {
@@ -223,7 +238,7 @@ async function loadSupportHistory(id) {
 async function saveSupportFollowup() {
   const row = SUPPORT.selected;
   const btn = $('support-save');
-  if (!row || btn.disabled) return;
+  if (!row || !row.canEdit || btn.disabled) return;
   const id = row.enrollmentId;
   btn.disabled = true;
   try {
@@ -246,76 +261,16 @@ async function saveSupportFollowup() {
 
 function openSupportMarks(id) {
   const row = SUPPORT.rows.find(r => Number(r.enrollmentId) === Number(id));
-  if (!row) return;
+  if (!row || !row.canEdit) return;
   ADD.wantCourse = Number(row.courseId);
   ADD.wantEnrollment = Number(row.enrollmentId);
   showView('add');
 }
 
-// ---- roster (server-side search, filter and paging) ----
-const onRosterSearch = debounce(() => loadRoster(0), 300);
-function toggleChip(type) {
-  activeChips[type] = !activeChips[type];
-  $('chip-' + type).classList.toggle('on', activeChips[type]);
-  loadRoster(0);
-}
-function clearRosterSearch() { $('roster-search').value = ''; loadRoster(0); }
-
-async function loadRoster(offset) {
-  ROSTER_OFFSET = Math.max(0, offset || 0);
-  const q = $('roster-search').value.trim();
-  $('clear-search').classList.toggle('hidden', !q);
-  const tbody = $('roster-tbody');
-  const on = ['high', 'medium', 'low'].filter(k => activeChips[k === 'medium' ? 'med' : k]);
-  if (!on.length) { tbody.innerHTML = rosterMessage('🔍', 'No risk level selected', 'Switch at least one risk filter on.'); $('roster-pager').innerHTML = ''; return; }
-  const params = new URLSearchParams({ limit: PAGE_SIZE, offset: ROSTER_OFFSET });
-  if (q) params.set('q', q);
-  if (on.length < 3) params.set('risk', on.join(','));
-  const seq = ++rosterSeq;
-  let d;
-  try { d = await api('records.php?' + params); } catch (e) {
-    if (seq !== rosterSeq) return;
-    tbody.innerHTML = `<tr><td colspan="9"><div class="alert alert-error">⚠️ ${esc(e.message)}</div></td></tr>`;
-    return;
-  }
-  if (seq !== rosterSeq) return;   // a newer request is already on its way
-  ROSTER_TOTAL = d.total;
-  if (!d.records.length) {
-    tbody.innerHTML = q || on.length < 3
-      ? rosterMessage('🔍', 'No students found', q ? `No records match "<strong>${esc(q)}</strong>". Try another keyword or clear the filter.` : 'No students at the selected risk levels.')
-      : `<tr><td colspan="9" style="text-align:center;padding:2.5rem 1rem;color:var(--text3)">
-           <div style="font-size:2.2rem;margin-bottom:0.5rem">📂</div>
-           <div style="font-weight:700;font-size:1.05rem;color:var(--text);margin-bottom:0.3rem">No students yet</div>
-           <div style="font-size:0.83rem;margin-bottom:1.2rem">Add the courses you teach. Students who enroll in them appear here.</div>
-           <button class="btn btn-primary btn-sm" onclick="showView('courses')">📚 My Courses</button></td></tr>`;
-    $('roster-pager').innerHTML = '';
-    return;
-  }
-  tbody.innerHTML = d.records.map(r => `<tr>
-      <td><span class="badge">${esc(r.matric)}</span></td>
-      <td><strong>${esc(r.name)}</strong></td>
-      <td>${esc(r.department) || '—'}</td>
-      <td>${esc(r.advisorName) || '—'}</td>
-      <td>${r.courses.length ? r.courses.map(c => esc(c.code)).join(', ') : '—'}</td>
-      <td>${r.attendance != null ? fmt(r.attendance) + '%' : '—'}</td>
-      <td>${r.predictedTotal != null ? fmt(r.predictedTotal) + ' ' + gradeBadge(r.predictedGrade) : '—'}</td>
-      <td>${riskBadge(r.risk)}</td>
-      <td><button class="btn btn-ghost btn-sm" data-m="${esc(r.matric)}" onclick="goToDiagnostic(this.dataset.m)" title="Analyse in simulator">🔍 Diagnose</button></td>
-    </tr>`).join('');
-  renderPager();
-}
-function rosterMessage(icon, title, text) {
-  return `<tr><td colspan="9" style="text-align:center;padding:2.5rem 1rem;color:var(--text3)">
-    <div style="font-size:1.8rem;margin-bottom:0.5rem">${icon}</div>
-    <div style="font-weight:600;font-size:0.95rem;color:var(--text2)">${title}</div><div style="font-size:0.8rem">${text}</div></td></tr>`;
-}
-function renderPager() {
-  const from = ROSTER_TOTAL ? ROSTER_OFFSET + 1 : 0, to = Math.min(ROSTER_TOTAL, ROSTER_OFFSET + PAGE_SIZE);
-  $('roster-pager').innerHTML = `<span>Showing ${from}–${to} of ${ROSTER_TOTAL} (highest risk first)</span>
-    <span style="display:flex;gap:0.5rem">
-      <button class="btn btn-ghost btn-sm" ${ROSTER_OFFSET <= 0 ? 'disabled' : ''} onclick="loadRoster(ROSTER_OFFSET - PAGE_SIZE)">← Previous</button>
-      <button class="btn btn-ghost btn-sm" ${to >= ROSTER_TOTAL ? 'disabled' : ''} onclick="loadRoster(ROSTER_OFFSET + PAGE_SIZE)">Next →</button>
-    </span>`;
+function openSupportDiagnostic(id) {
+  const row = SUPPORT.rows.find(r => Number(r.enrollmentId) === Number(id));
+  if (!row || row.pendingMarks) return;
+  goToDiagnostic(row.matric, row.enrollmentId);
 }
 
 async function rescoreAll() {
@@ -326,8 +281,9 @@ async function rescoreAll() {
   } catch (e) { showAlert('ov-alert', 'error', '⚠️ ' + esc(e.message)); }
 }
 
-function goToDiagnostic(matric) {
+function goToDiagnostic(matric, enrollmentId = null) {
   DIAG.pending = matric;
+  DIAG.pendingEnrollment = enrollmentId;
   showView('diagnostic');
 }
 
@@ -588,7 +544,7 @@ async function importCsv() {
 // ============================================================
 // DIAGNOSTIC (what-if simulator)
 // ============================================================
-const DIAG = { recs: [], rec: null, co: null, pending: null, seq: 0 };
+const DIAG = { recs: [], rec: null, co: null, pending: null, pendingEnrollment: null, loadSeq: 0, seq: 0 };
 const onDiagSearch = debounce(() => loadDiagStudents(), 300);
 
 async function renderDiagnostic() {
@@ -597,41 +553,63 @@ async function renderDiagnostic() {
   await loadDiagStudents();
 }
 async function loadDiagStudents() {
+  const loadSeq = ++DIAG.loadSeq;
   const q = $('diag-search').value.trim();
   const sel = $('diag-select');
+  const targetMatric = DIAG.pending ? DIAG.pending.toUpperCase() : '';
+  const targetEnrollment = DIAG.pendingEnrollment;
+  $('diag-alert').innerHTML = '';
   let recs = [];
   try {
     recs = (await api('records.php?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''))).records;
-    if (DIAG.pending) {   // opened from the roster: make sure that student is in the list
-      const m = DIAG.pending.toUpperCase();
-      if (!recs.some(r => r.matric === m)) {
-        const one = (await api('records.php?matric=' + encodeURIComponent(m))).records;
-        recs = one.concat(recs);
-      }
+    if (targetMatric && !recs.some(r => r.matric === targetMatric)) {
+      const one = (await api('records.php?matric=' + encodeURIComponent(targetMatric))).records;
+      recs = one.concat(recs);
     }
-  } catch (e) { showAlert('ov-alert', 'error', '⚠️ ' + esc(e.message)); }
+  } catch (e) {
+    if (loadSeq !== DIAG.loadSeq) return;
+    showAlert('diag-alert', 'error', '⚠️ ' + esc(e.message));
+  }
+  if (loadSeq !== DIAG.loadSeq) return;
   DIAG.recs = recs.filter(r => r.courses.length);
+  const target = targetMatric ? DIAG.recs.find(r => r.matric === targetMatric) : null;
+  const targetUnavailable = targetMatric && (!target || (targetEnrollment != null && !target.courses.some(c => String(c.enrollmentId) === String(targetEnrollment))));
+  if (targetUnavailable) showAlert('diag-alert', 'warning', 'The selected subject is not available for diagnosis. Choose a student and subject with recorded marks.');
   const empty = !DIAG.recs.length;
   $('diag-empty').classList.toggle('hidden', !(empty && !q));
-  $('diag-content').classList.toggle('hidden', empty);
-  if (empty) {
-    sel.innerHTML = '<option value="">No matching student</option>';
+  $('diag-content').classList.toggle('hidden', empty || targetUnavailable);
+  const keep = targetMatric || (DIAG.rec ? DIAG.rec.matric : '');
+  DIAG.pending = null;
+  DIAG.pendingEnrollment = null;
+  if (empty || targetUnavailable) {
+    DIAG.rec = null;
+    DIAG.co = null;
+    DIAG.seq++;
     $('diag-course').innerHTML = '';
     destroyChart('radarChartLec');
+    sel.innerHTML = '<option value="">' + (empty ? 'No matching student' : 'Choose a student') + '</option>';
+    if (targetUnavailable && !empty) sel.innerHTML += DIAG.recs.map(r => `<option value="${esc(r.matric)}">${esc(r.matric)} – ${esc(r.name)} (${esc(r.risk || 'No data')})</option>`).join('');
     return;
   }
-  const keep = DIAG.pending ? DIAG.pending.toUpperCase() : (DIAG.rec ? DIAG.rec.matric : '');
-  DIAG.pending = null;
   sel.innerHTML = DIAG.recs.map(r => `<option value="${esc(r.matric)}">${esc(r.matric)} – ${esc(r.name)} (${esc(r.risk || 'No data')})</option>`).join('');
   sel.value = DIAG.recs.some(r => r.matric === keep) ? keep : DIAG.recs[0].matric;
-  pickDiagStudent();
+  pickDiagStudent(targetEnrollment);
 }
-function pickDiagStudent() {
+function pickDiagStudent(preferredEnrollment = null) {
   DIAG.rec = DIAG.recs.find(r => r.matric === $('diag-select').value) || null;
-  if (!DIAG.rec) return;
+  if (!DIAG.rec) {
+    DIAG.co = null;
+    DIAG.seq++;
+    $('diag-course').innerHTML = '';
+    $('diag-content').classList.add('hidden');
+    return;
+  }
+  $('diag-alert').innerHTML = '';
+  $('diag-content').classList.remove('hidden');
   const cs = $('diag-course');
   cs.innerHTML = DIAG.rec.courses.map(c => `<option value="${c.enrollmentId}">${esc(c.code)} – ${esc(c.name)} (${esc(c.semester)}) · ${esc(c.risk)}</option>`).join('');
-  cs.value = (worstCourse(DIAG.rec) || DIAG.rec.courses[0]).enrollmentId;
+  const preferred = DIAG.rec.courses.find(c => String(c.enrollmentId) === String(preferredEnrollment));
+  cs.value = (preferred || worstCourse(DIAG.rec) || DIAG.rec.courses[0]).enrollmentId;
   pickDiagCourse();
 }
 function pickDiagCourse() {

@@ -82,34 +82,49 @@ if (isset($_GET['history'])) {
     $id = support_id($_GET['history']);
     $st = $pdo->prepare(
         'SELECT e.id FROM enrollments e JOIN course_lecturers cl ON cl.course_id = e.course_id
-         WHERE e.id = ? AND cl.lecturer_id = ? AND e.semester = ?'
+         WHERE e.id = ? AND cl.lecturer_id = ?'
     );
-    $st->execute([$id, $uid, $semester]);
-    if (!$st->fetchColumn()) api_error('That enrollment is not in your current teaching classes.', 404);
+    $st->execute([$id, $uid]);
+    if (!$st->fetchColumn()) api_error('That enrollment is not in your teaching classes.', 404);
     $st = $pdo->prepare(
         'SELECT f.action_type, f.status, f.note, f.created_at
          FROM spp_lecturer_followups f
          JOIN enrollments e ON e.id = f.enrollment_id
          JOIN course_lecturers cl ON cl.course_id = e.course_id AND cl.lecturer_id = f.lecturer_id
-         WHERE f.enrollment_id = ? AND f.lecturer_id = ? AND e.semester = ?
+         WHERE f.enrollment_id = ? AND f.lecturer_id = ?
          ORDER BY f.id DESC LIMIT 30'
     );
-    $st->execute([$id, $uid, $semester]);
+    $st->execute([$id, $uid]);
     api_out(['ok' => true, 'history' => $st->fetchAll()]);
 }
+
+// Allow previous semesters to be viewed for the lecturer's own classes.
+// Saving follow-ups remains restricted to the configured current semester above.
+$currentSemester = $semester;
+$st = $pdo->prepare(
+    'SELECT DISTINCT e.semester FROM enrollments e
+     JOIN course_lecturers cl ON cl.course_id = e.course_id
+     WHERE cl.lecturer_id = ? ORDER BY e.semester DESC'
+);
+$st->execute([$uid]);
+$semesters = array_values(array_unique(array_merge([$currentSemester], $st->fetchAll(PDO::FETCH_COLUMN))));
+$requestedSemester = is_string($_GET['semester'] ?? null) ? $_GET['semester'] : '';
+if (in_array($requestedSemester, $semesters, true)) $semester = $requestedSemester;
+$isCurrentSemester = $semester === $currentSemester;
 
 // Use saved predictions only, not a fresh model run. Compare the most recent earlier
 // prediction for the SAME enrollment and model version; a model replacement is not progress.
 $st = $pdo->prepare(
-    'SELECT e.id enrollment_id, e.student_record_id, e.course_id, sr.matric_no, sr.full_name,
-            c.code, c.name course_name,
+    'SELECT e.id enrollment_id, e.student_record_id, e.course_id, sr.matric_no, sr.full_name, sr.department, adv.full_name advisor_name,
+            c.code, c.name course_name, e.attendance_pct,
             e.midterm_score, e.assignments_avg, e.quizzes_avg, e.participation_score, e.projects_score,
-            prediction.risk_level, prediction.predicted_total,
+            prediction.risk_level, prediction.predicted_total, prediction.predicted_grade,
             previous_prediction.predicted_total previous_total,
             f.action_type, f.status
      FROM enrollments e
      JOIN course_lecturers cl ON cl.course_id = e.course_id AND cl.lecturer_id = ?
      JOIN student_records sr ON sr.id = e.student_record_id
+     LEFT JOIN users adv ON adv.id = sr.advisor_id AND adv.role = \'advisor\'
      JOIN courses c ON c.id = e.course_id
      LEFT JOIN predictions prediction ON prediction.id = (
          SELECT p.id FROM predictions p WHERE p.enrollment_id = e.id AND p.is_current = 1 ORDER BY p.id DESC LIMIT 1
@@ -167,7 +182,11 @@ foreach ($st as $r) {
     $rows[] = [
         'enrollmentId' => (int) $r['enrollment_id'], 'courseId' => (int) $r['course_id'],
         'matric' => $r['matric_no'], 'name' => $r['full_name'],
+        'department' => $r['department'], 'advisorName' => $r['advisor_name'],
+        'attendance' => $r['attendance_pct'] === null ? null : (float) $r['attendance_pct'],
+        'predictedTotal' => $predicted, 'predictedGrade' => $predicted === null ? null : $r['predicted_grade'],
         'code' => $r['code'], 'courseName' => $r['course_name'],
+        'canEdit' => $isCurrentSemester,
         'risk' => $risk, 'issue' => $issue, 'pendingMarks' => $pending,
         'improving' => $improving, 'predictedChange' => $delta,
         'status' => $status, 'actionType' => $r['action_type'],
@@ -175,18 +194,20 @@ foreach ($st as $r) {
     ];
 }
 
-$filter = is_string($_GET['filter'] ?? null) ? $_GET['filter'] : 'attention';
+$filter = is_string($_GET['filter'] ?? null) ? $_GET['filter'] : 'all';
 $q = is_string($_GET['q'] ?? null) ? mb_strtolower(mb_substr(trim($_GET['q']), 0, 100)) : '';
 $filtered = array_values(array_filter($rows, static function (array $r) use ($filter, $q): bool {
     $match = match ($filter) {
         'high' => $r['risk'] === 'High Risk',
+        'medium' => $r['risk'] === 'Medium Risk',
+        'low' => $r['risk'] === 'Low Risk',
         'missing' => $r['pendingMarks'],
         'improving' => $r['improving'],
         'followups' => $r['status'] !== 'not_started',
         'all' => true,
         default => $r['attention'],
     };
-    return $match && ($q === '' || str_contains(mb_strtolower($r['name'] . ' ' . $r['matric'] . ' ' . $r['code'] . ' ' . $r['courseName']), $q));
+    return $match && ($q === '' || str_contains(mb_strtolower($r['name'] . ' ' . $r['matric'] . ' ' . $r['code'] . ' ' . $r['courseName'] . ' ' . ($r['department'] ?? '') . ' ' . ($r['advisorName'] ?? '')), $q));
 }));
 $priority = static fn(array $r): int => $r['risk'] === 'High Risk' ? 0
     : ($r['pendingMarks'] ? 1 : ($r['risk'] === 'Medium Risk' ? 2 : 3));
@@ -197,7 +218,7 @@ $offset = max(0, (int) (is_scalar($_GET['offset'] ?? null) ? $_GET['offset'] : 0
 $total = count($filtered);
 $offset = min($offset, $total ? intdiv($total - 1, $limit) * $limit : 0);
 api_out([
-    'ok' => true, 'semester' => $semester,
+    'ok' => true, 'semester' => $semester, 'currentSemester' => $currentSemester, 'semesters' => $semesters,
     'summary' => [
         'highRiskStudents' => count($highStudents),
         'pendingMarks' => $pendingMarks,
