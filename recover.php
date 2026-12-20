@@ -56,7 +56,8 @@ if (is_post()) {
       <label for="rec-code">Recovery Code</label>
       <input id="rec-code" type="password" name="code" autocomplete="off" maxlength="64" required>
       <label for="rec-pass">New Password</label>
-      <input id="rec-pass" type="password" name="password" autocomplete="new-password" minlength="15" placeholder="Min 15 characters" required>
+      <input id="rec-pass" type="password" name="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+      <p class="form-hint">At least 12 characters, including one lowercase letter, one capital letter, one number and one special character.</p>
       <label for="rec-confirm">Confirm New Password</label>
       <input id="rec-confirm" type="password" name="confirm_password" autocomplete="new-password" required>
       <button class="btn btn-primary btn-w100" type="submit">Reset Password</button>

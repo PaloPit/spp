@@ -23,10 +23,19 @@ $placeholders = [
 $ph = $placeholders[$role];
 $idLabel = SPP_ID_LABEL[$role];
 
-/** class attribute for an input: red border when that field has an error */
+/** Registration field errors are shown beside the field, not in a long list above the form. */
 function inv(array $errors, string $field): string
 {
-    return isset($errors[$field]) ? ' class="invalid"' : '';
+    $describedBy = 'reg-error-' . $field . ($field === 'password' ? ' reg-password-rules' : '');
+    return ' aria-invalid="' . (isset($errors[$field]) ? 'true' : 'false') . '" aria-describedby="' . e($describedBy) . '"'
+        . (isset($errors[$field]) ? ' class="invalid"' : '');
+}
+
+function reg_error(array $errors, string $field): string
+{
+    $message = (string) ($errors[$field] ?? '');
+    return '<p class="field-error" id="reg-error-' . e($field) . '" aria-live="polite"'
+        . ($message === '' ? ' hidden' : '') . '>' . e($message) . '</p>';
 }
 ?>
 <!DOCTYPE html>
@@ -94,39 +103,53 @@ function inv(array $errors, string $field): string
           </button>
         <?php endforeach; ?>
       </div>
-      <?php if ($mode === 'register'): foreach ($errors as $msg): ?>
-        <div class="alert alert-error">⚠️ <?= e($msg) ?></div>
-      <?php endforeach; endif; ?>
+      <?php if ($mode === 'register' && $errors): ?>
+        <div class="alert alert-error" role="alert"><?= e($errors['_'] ?? 'Please correct the highlighted fields below.') ?></div>
+      <?php endif; ?>
 
       <label for="reg-name">Full Name</label>
       <input type="text" id="reg-name" name="full_name"<?= inv($errors, 'full_name') ?> autocomplete="name" maxlength="100"
              placeholder="<?= e($placeholders[$regRole]['name']) ?>" data-name-ph-target
              value="<?= e($mode === 'register' ? ($old['full_name'] ?? '') : '') ?>" required />
+      <?= reg_error($errors, 'full_name') ?>
 
       <label for="reg-id" data-id-label-target><?= e(SPP_ID_LABEL[$regRole]) ?></label>
       <input type="text" id="reg-id" name="user_id"<?= inv($errors, 'user_id') ?> autocomplete="off" autocapitalize="off" maxlength="<?= $regRole === 'student' ? 10 : 50 ?>" data-id-ph-target
              placeholder="<?= e($placeholders[$regRole]['id']) ?>"
              value="<?= e($mode === 'register' ? ($old['user_id'] ?? '') : '') ?>" required />
+      <?= reg_error($errors, 'user_id') ?>
       <p class="form-hint" data-id-hint-target style="margin:-0.5rem 0 0.9rem<?= $regRole === 'student' ? '' : ';display:none' ?>">Format: B + faculty code (00-15) + enrolment year (2 digits) + 5-digit number, e.g. <?= e(SPP_STUDENT_ID_EXAMPLE) ?></p>
 
       <label for="reg-email">Email</label>
       <input type="email" id="reg-email" name="email"<?= inv($errors, 'email') ?> autocomplete="email" maxlength="254" placeholder="e.g. ali@example.com"
              value="<?= e($mode === 'register' ? ($old['email'] ?? '') : '') ?>" required />
+      <?= reg_error($errors, 'email') ?>
 
       <label for="reg-phone">Phone Number</label>
       <input type="tel" id="reg-phone" name="phone"<?= inv($errors, 'phone') ?> autocomplete="tel" maxlength="20" placeholder="e.g. 012-3456789"
              value="<?= e($mode === 'register' ? ($old['phone'] ?? '') : '') ?>" required />
+      <?= reg_error($errors, 'phone') ?>
 
       <div data-staff-invite <?= $regRole === 'student' ? 'hidden' : '' ?>>
         <label for="reg-invite">Staff Invitation Code</label>
         <input type="password" id="reg-invite" name="invitation_code"<?= inv($errors, 'invitation_code') ?> autocomplete="off" maxlength="64" placeholder="Enter your private invitation code" <?= $regRole === 'student' ? 'disabled' : 'required' ?> />
+        <?= reg_error($errors, 'invitation_code') ?>
         <p class="form-hint" style="margin:-0.5rem 0 0.9rem">Request an invitation from the admin. Use the staff ID and email they authorised.</p>
       </div>
 
       <label for="reg-pass">Create Password</label>
-      <input type="password" id="reg-pass" name="password"<?= inv($errors, 'password') ?> autocomplete="new-password" placeholder="Min 15 characters" required />
+      <input type="password" id="reg-pass" name="password"<?= inv($errors, 'password') ?> autocomplete="new-password" placeholder="At least 12 characters" required />
+      <?= reg_error($errors, 'password') ?>
+      <ul class="password-rules" id="reg-password-rules" aria-label="Password requirements">
+        <li data-password-rule="length"><span aria-hidden="true" class="rule-icon">○</span> At least 12 characters</li>
+        <li data-password-rule="lower"><span aria-hidden="true" class="rule-icon">○</span> One lowercase letter (a-z)</li>
+        <li data-password-rule="upper"><span aria-hidden="true" class="rule-icon">○</span> One capital letter (A-Z)</li>
+        <li data-password-rule="number"><span aria-hidden="true" class="rule-icon">○</span> One number (0-9)</li>
+        <li data-password-rule="special"><span aria-hidden="true" class="rule-icon">○</span> One special character (e.g. !, @, #, $)</li>
+      </ul>
       <label for="reg-pass2">Confirm Password</label>
       <input type="password" id="reg-pass2" name="password2"<?= inv($errors, 'password2') ?> autocomplete="new-password" placeholder="Re-enter password" required />
+      <?= reg_error($errors, 'password2') ?>
 
       <button type="submit" class="btn btn-primary btn-w100" data-submit-label="✅ Register as ">✅ Register as <?= e(['lecturer' => 'Lecturer', 'advisor' => 'Advisor', 'student' => 'Student', 'admin' => 'Admin'][$regRole]) ?></button>
     </form>

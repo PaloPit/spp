@@ -251,8 +251,9 @@ $memberSince = date('M Y', strtotime((string) $user['created_at']));
           <?= field_error($pwErrors, 'current_password') ?>
 
           <label for="p-new">New Password</label>
-          <input type="password" id="p-new" name="new_password"<?= inv($pwErrors, 'new_password') ?> autocomplete="new-password" placeholder="Min 15 characters" required />
+          <input type="password" id="p-new" name="new_password"<?= inv($pwErrors, 'new_password') ?> autocomplete="new-password" placeholder="At least 12 characters" required />
           <?= field_error($pwErrors, 'new_password') ?>
+          <p class="form-hint">At least 12 characters, including one lowercase letter, one capital letter, one number and one special character.</p>
 
           <label for="p-conf">Confirm New Password</label>
           <input type="password" id="p-conf" name="confirm_password"<?= inv($pwErrors, 'confirm_password') ?> autocomplete="new-password" placeholder="Re-enter new password" required />

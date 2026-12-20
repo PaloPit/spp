@@ -1908,3 +1908,26 @@ a.btn {
 @media (max-width: 480px) {
   .login-role-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Registration password checklist and accessible inline field feedback. */
+.password-rules {
+  list-style: none;
+  padding: 0;
+  margin: -0.3rem 0 1rem;
+  color: var(--text3);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.password-rules li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.password-rules .rule-icon {
+  min-width: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+.password-rules li[data-met="true"] { color: var(--green); }
+#register-panel .field-error[hidden] { display: none; }

@@ -70,8 +70,11 @@ $pw = post_raw('password');
 $pw2 = post_raw('password2');
 if ($problem = password_problem($pw)) {
     $errors['password'] = $problem;
+}
+if ($pw2 === '') {
+    $errors['password2'] = 'Please confirm your password.';
 } elseif ($pw !== $pw2) {
-    $errors['password2'] = 'Passwords do not match.';
+    $errors['password2'] = 'Passwords do not match. Please enter the same password.';
 }
 
 if ($errors) {

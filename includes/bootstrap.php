@@ -329,19 +329,27 @@ function student_id_problem(string $id): ?string
     return null;
 }
 
-/** Password rules. Returns an error message or null. */
+/** New passwords must meet the same requirements on registration, change and recovery. */
 function password_problem(string $pw): ?string
 {
-    if (str_contains($pw, "\0") || !mb_check_encoding($pw, 'UTF-8')) {
-        return 'Please use a valid password.';
+    if ($pw === '') {
+        return 'Please enter a password.';
     }
-    if (mb_strlen($pw, 'UTF-8') < 15) {
-        return 'Use at least 15 characters (a long passphrase is recommended).';
+    if (str_contains($pw, "\0") || !mb_check_encoding($pw, 'UTF-8')) {
+        return 'Please enter a valid password.';
     }
     if (strlen($pw) > 72) { // bcrypt only uses the first 72 bytes
-        return 'Password must be at most 72 UTF-8 bytes.';
+        return 'Password is too long. Please use fewer characters (maximum 72 UTF-8 bytes).';
     }
-    return null;
+    $missing = [];
+    if (mb_strlen($pw, 'UTF-8') < 12) $missing[] = 'at least 12 characters';
+    if (!preg_match('/[a-z]/', $pw)) $missing[] = 'one lowercase letter (a-z)';
+    if (!preg_match('/[A-Z]/', $pw)) $missing[] = 'one uppercase letter (A-Z)';
+    if (!preg_match('/[0-9]/', $pw)) $missing[] = 'one number (0-9)';
+    if (!preg_match('/[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/', $pw)) {
+        $missing[] = 'one special character (e.g. !, @, #, $)';
+    }
+    return $missing ? 'Password must include ' . implode('; ', $missing) . '.' : null;
 }
 
 /** Map a duplicate-key PDOException to [field, message], or null if it is something else. */

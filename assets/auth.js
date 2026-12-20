@@ -39,4 +39,84 @@
       if (submit) submit.textContent = submit.dataset.submitLabel + ROLE_NAME[role];
     }));
   });
+
+  // Give immediate, field-specific registration feedback. PHP repeats all checks.
+  const registration = document.getElementById('register-panel');
+  const password = document.getElementById('reg-pass');
+  const confirmation = document.getElementById('reg-pass2');
+  const passwordError = document.getElementById('reg-error-password');
+  const confirmationError = document.getElementById('reg-error-password2');
+  if (!registration || !password || !confirmation || !passwordError || !confirmationError) return;
+
+  const requirementLabels = {
+    length: 'at least 12 characters',
+    lower: 'one lowercase letter (a-z)',
+    upper: 'one uppercase letter (A-Z)',
+    number: 'one number (0-9)',
+    special: 'one special character (e.g. !, @, #, $)'
+  };
+  function requirements(value) {
+    return {
+      length: Array.from(value).length >= 12,
+      lower: /[a-z]/.test(value),
+      upper: /[A-Z]/.test(value),
+      number: /[0-9]/.test(value),
+      special: /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(value)
+    };
+  }
+  function updateRules() {
+    const checks = requirements(password.value);
+    registration.querySelectorAll('[data-password-rule]').forEach(row => {
+      const met = Boolean(checks[row.dataset.passwordRule]);
+      row.dataset.met = met ? 'true' : 'false';
+      const icon = row.querySelector('.rule-icon');
+      if (icon) icon.textContent = met ? '✓' : '○';
+    });
+    return checks;
+  }
+  function passwordMessage(checks) {
+    if (!password.value) return 'Please enter a password.';
+    if (/\x00/.test(password.value)) return 'Please enter a valid password.';
+    if (typeof TextEncoder !== 'undefined' && new TextEncoder().encode(password.value).length > 72) {
+      return 'Password is too long. Please use fewer characters (maximum 72 UTF-8 bytes).';
+    }
+    const missing = Object.keys(requirementLabels).filter(key => !checks[key]).map(key => requirementLabels[key]);
+    return missing.length ? 'Password must include ' + missing.join('; ') + '.' : '';
+  }
+  function confirmationMessage() {
+    if (!confirmation.value) return 'Please confirm your password.';
+    return confirmation.value === password.value ? '' : 'Passwords do not match. Please enter the same password.';
+  }
+  function setError(input, messageBox, message) {
+    input.classList.toggle('invalid', Boolean(message));
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    messageBox.textContent = message;
+    messageBox.hidden = !message;
+  }
+  password.addEventListener('input', () => {
+    const checks = updateRules();
+    if (!passwordError.hidden) setError(password, passwordError, passwordMessage(checks));
+    if (confirmation.value || !confirmationError.hidden) {
+      setError(confirmation, confirmationError, confirmationMessage());
+    }
+  });
+  password.addEventListener('blur', () => {
+    if (password.value) setError(password, passwordError, passwordMessage(updateRules()));
+  });
+  confirmation.addEventListener('input', () => {
+    if (confirmation.value || !confirmationError.hidden) {
+      setError(confirmation, confirmationError, confirmationMessage());
+    }
+  });
+  registration.addEventListener('submit', event => {
+    const first = passwordMessage(updateRules());
+    const second = confirmationMessage();
+    setError(password, passwordError, first);
+    setError(confirmation, confirmationError, second);
+    if (first || second) {
+      event.preventDefault();
+      (first ? password : confirmation).focus();
+    }
+  });
+  updateRules();
 })();
