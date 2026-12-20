@@ -24,7 +24,9 @@ jobs:
           port: 21
           exclude: |
             **/.git*
+            **/.git*/**
             **/.github/**
+            **/node_modules/**
             config.php
             database/**
             ml/data/**
