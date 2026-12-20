@@ -75,7 +75,7 @@ async function renderOverview() {
     <div class="kpi-card kpi-low"><div class="kpi-label">🟢 Low Risk</div><div class="kpi-value">${s.low}</div><div class="kpi-sub" style="color:var(--green)">${pct(s.low, total)}% of class</div></div>`;
   donut('pieChart', s.high, s.medium, s.low, '60%', 12);
   renderImportance();
-  renderModelInfo();
+  loadSupportCentre(0);
   loadRoster(0);
 }
 
@@ -94,25 +94,162 @@ function renderImportance() {
   });
 }
 
-function renderModelInfo() {
-  const el = $('model-info');
-  if (!MODEL) { el.innerHTML = emptyNote('Model information is not available.'); return; }
-  const m = MODEL.metrics, h = m.holdout || {}, hi = (m.per_class || {})['High Risk'] || {};
-  const P = v => v == null ? '—' : (v * 100).toFixed(1) + '%';
-  const card = (icon, label, value, sub) => `<div class="metric-card"><div class="m-icon">${icon}</div><div class="m-label">${label}</div><div class="m-value">${value}</div><div class="m-status" style="color:var(--text3)">${sub}</div></div>`;
-  const trained = String(MODEL.trainedAt || '').slice(0, 10);
-  el.innerHTML = `
-    <p style="font-size:0.85rem;color:var(--text2);margin-bottom:0.9rem"><strong>${esc(MODEL.algorithm)}</strong>, trained on ${MODEL.trainedRows} students (${esc(trained)}, version ${esc(MODEL.version)}).
-      It predicts <em>${esc(MODEL.target)}</em> using ${MODEL.features.map(f => esc(f.label.toLowerCase())).join(', ')}.</p>
-    <div class="metric-grid">
-      ${card('🎯', 'Accuracy on unseen students', P(h.accuracy), `always guessing the biggest class: ${P(m.majority_baseline_accuracy)}`)}
-      ${card('🚨', 'D/F students caught (recall)', P(h.high_risk_recall), 'share of real High Risk students flagged')}
-      ${card('📐', 'Predicted final mark error', m.score_regression ? '±' + fmt(m.score_regression.mae) : '—', 'marks, typical (MAE)')}
-    </div>
-    <div class="rec-card"><span class="rec-icon">ℹ️</span><div><strong>Read the risk level as a prompt for a conversation, not a verdict.</strong>
-      ${hi.precision != null ? `Of the students flagged High Risk, about ${P(hi.precision)} really end with a D or F, and about ${P(hi.recall)} of the students who do end with a D or F are flagged. ` : ''}
-      The final exam (25% of the grade) is unknown at prediction time, which limits how accurate any early prediction can be.</div></div>
-    ${(MODEL.notes || []).map(n => `<div class="rec-card"><span class="rec-icon">📝</span><div>${esc(n)}</div></div>`).join('')}`;
+// ============================================================
+// STUDENT SUPPORT CENTRE (api/lecturer_support.php)
+// ============================================================
+const SUPPORT = { rows: [], offset: 0, total: 0, limit: 15, seq: 0, selected: null, historySeq: 0 };
+const SUPPORT_ACTION_LABELS = {
+  consultation: 'Consultation', exercises: 'Additional exercises', revision: 'Revision materials',
+  advisor: 'Refer to academic advisor', other: 'Other academic support'
+};
+const SUPPORT_STATUS_LABELS = {
+  not_started: 'Not started', pending: 'Pending', in_progress: 'In progress', followed_up: 'Followed up'
+};
+const SUPPORT_STATUS_COLORS = { not_started: 'var(--text3)', pending: 'var(--yellow)', in_progress: 'var(--primary)', followed_up: 'var(--green)' };
+
+function supportStatusBadge(status) {
+  const label = SUPPORT_STATUS_LABELS[status] || 'Not started';
+  const color = SUPPORT_STATUS_COLORS[status] || 'var(--text3)';
+  return `<span class="badge" style="color:${color}">${esc(label)}</span>`;
+}
+
+const searchSupportCentre = debounce(() => loadSupportCentre(0), 250);
+async function loadSupportCentre(offset = 0) {
+  const seq = ++SUPPORT.seq;
+  const params = new URLSearchParams({
+    filter: $('support-filter').value,
+    q: $('support-search').value.trim(), offset: Math.max(0, offset)
+  });
+  try {
+    const d = await api('lecturer_support.php?' + params);
+    if (seq !== SUPPORT.seq) return;
+    SUPPORT.rows = Array.isArray(d.rows) ? d.rows : [];
+    SUPPORT.offset = Number(d.offset) || 0;
+    SUPPORT.total = Number(d.total) || 0;
+    SUPPORT.limit = Number(d.limit) || 15;
+    $('support-semester').textContent = d.semester;
+    const count = d.summary || {};
+    const card = (icon, label, value, sub) => `<div class="metric-card">
+      <div class="m-icon">${icon}</div><div class="m-label">${label}</div>
+      <div class="m-value">${value}</div><div class="m-status" style="color:var(--text3)">${sub}</div></div>`;
+    const n = x => Number.isSafeInteger(Number(x)) && Number(x) >= 0 ? Number(x) : 0;
+    $('support-metrics').innerHTML = [
+      card('🚨', 'High-risk students', n(count.highRiskStudents), 'Unique students in your classes'),
+      card('📝', 'Pending marks', n(count.pendingMarks), 'Subject enrollments missing coursework'),
+      card('📈', 'Predicted improvement', n(count.comparableStudents) ? n(count.improvingStudents) : '—',
+        n(count.comparableStudents) ? 'Students with a higher saved prediction' : 'No comparable predictions yet')
+    ].join('');
+    renderSupportTable();
+  } catch (e) {
+    if (seq !== SUPPORT.seq) return;
+    SUPPORT.rows = [];
+    $('support-metrics').innerHTML = '';
+    $('support-pager').innerHTML = '';
+    $('support-table').innerHTML = `<div class="alert alert-error">⚠️ ${esc(e.message)} Please try Refresh.</div>`;
+  }
+}
+
+function renderSupportTable() {
+  const rows = SUPPORT.rows;
+  $('support-table').innerHTML = rows.length ? `
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr><th>Student</th><th>Subject</th><th>Issue</th><th>Follow-up</th><th>Action</th></tr></thead>
+      <tbody>${rows.map(r => {
+        const risk = r.risk ? riskBadge(r.risk) : r.pendingMarks ? '<span class="badge">Awaiting marks</span>' : '—';
+        const id = Number(r.enrollmentId);
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.matric)}</div></td>
+          <td><strong>${esc(r.code)}</strong><div style="font-size:0.77rem;color:var(--text3)">${esc(r.courseName)}</div></td>
+          <td>${risk}<div style="font-size:0.78rem;margin-top:0.3rem">${esc(r.issue)}</div></td>
+          <td>${supportStatusBadge(r.status)}${r.actionType ? `<div style="font-size:0.75rem;color:var(--text3)">${esc(SUPPORT_ACTION_LABELS[r.actionType] || 'Support')}</div>` : ''}</td>
+          <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" onclick="openSupportEditor(${id})">Follow up</button>
+            ${r.pendingMarks ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openSupportMarks(${id})">Add marks</button>` : ''}
+          </div></td></tr>`;
+      }).join('')}</tbody>
+    </table>` : emptyNote('No records match this filter. Try All students or a different search.');
+  const from = SUPPORT.total ? SUPPORT.offset + 1 : 0;
+  const to = Math.min(SUPPORT.total, SUPPORT.offset + SUPPORT.limit);
+  $('support-pager').innerHTML = `<span>Showing ${from}–${to} of ${SUPPORT.total} subject records</span>
+    <span style="display:flex;gap:0.5rem">
+      <button type="button" class="btn btn-ghost btn-sm" ${SUPPORT.offset <= 0 ? 'disabled' : ''} onclick="loadSupportCentre(${Math.max(0, SUPPORT.offset - SUPPORT.limit)})">← Previous</button>
+      <button type="button" class="btn btn-ghost btn-sm" ${to >= SUPPORT.total ? 'disabled' : ''} onclick="loadSupportCentre(${SUPPORT.offset + SUPPORT.limit})">Next →</button>
+    </span>`;
+}
+
+function closeSupportEditor() {
+  SUPPORT.selected = null;
+  SUPPORT.historySeq++;
+  $('support-editor').classList.add('hidden');
+  $('support-form').reset();
+  $('support-history').innerHTML = '';
+  $('support-editor-alert').innerHTML = '';
+}
+
+function openSupportEditor(id) {
+  const row = SUPPORT.rows.find(r => Number(r.enrollmentId) === Number(id));
+  if (!row) return;
+  SUPPORT.selected = row;
+  $('support-form').reset();
+  $('support-selected').textContent = row.name + ' (' + row.matric + ') · ' + row.code + ' – ' + row.courseName;
+  $('support-action').value = SUPPORT_ACTION_LABELS[row.actionType] ? row.actionType : 'consultation';
+  $('support-status').value = row.status !== 'not_started' && SUPPORT_STATUS_LABELS[row.status] ? row.status : 'pending';
+  $('support-editor-alert').innerHTML = '';
+  $('support-editor').classList.remove('hidden');
+  loadSupportHistory(id);
+  $('support-editor').scrollIntoView({behavior:'smooth', block:'start'});
+  $('support-action').focus({preventScroll:true});
+}
+
+async function loadSupportHistory(id) {
+  const seq = ++SUPPORT.historySeq;
+  const el = $('support-history');
+  el.textContent = 'Loading follow-up history…';
+  try {
+    const d = await api('lecturer_support.php?history=' + encodeURIComponent(id));
+    if (seq !== SUPPORT.historySeq || !SUPPORT.selected || Number(SUPPORT.selected.enrollmentId) !== Number(id)) return;
+    const history = Array.isArray(d.history) ? d.history : [];
+    el.innerHTML = history.length ? history.map(h => `<div class="rec-card">
+      <span class="rec-icon">📝</span><div>
+        <strong>${esc(SUPPORT_ACTION_LABELS[h.action_type] || 'Academic support')}</strong> ${supportStatusBadge(h.status)}
+        <div style="font-size:0.75rem;color:var(--text3)">${esc(h.created_at)}</div>
+        ${h.note ? `<div style="white-space:pre-wrap;margin-top:0.25rem">${esc(h.note)}</div>` : ''}
+      </div></div>`).join('') : emptyNote('No follow-up has been recorded for this subject.');
+  } catch (e) {
+    if (seq === SUPPORT.historySeq) el.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+async function saveSupportFollowup() {
+  const row = SUPPORT.selected;
+  const btn = $('support-save');
+  if (!row || btn.disabled) return;
+  const id = row.enrollmentId;
+  btn.disabled = true;
+  try {
+    const d = await api('lecturer_support.php', {body:{
+      action:'save', enrollmentId:id, actionType:$('support-action').value,
+      status:$('support-status').value, note:$('support-note').value.trim()
+    }});
+    if (SUPPORT.selected && Number(SUPPORT.selected.enrollmentId) === Number(id)) {
+      $('support-note').value = '';
+      showAlert('support-editor-alert','success','✅ ' + esc(d.message));
+      await loadSupportHistory(id);
+    }
+    await loadSupportCentre(SUPPORT.offset);
+  } catch (e) {
+    if (SUPPORT.selected && Number(SUPPORT.selected.enrollmentId) === Number(id)) {
+      showAlert('support-editor-alert','error',fieldErrorsHtml(e));
+    } else showAlert('support-alert','error','⚠️ ' + esc(e.message));
+  } finally { btn.disabled = false; }
+}
+
+function openSupportMarks(id) {
+  const row = SUPPORT.rows.find(r => Number(r.enrollmentId) === Number(id));
+  if (!row) return;
+  ADD.wantCourse = Number(row.courseId);
+  ADD.wantEnrollment = Number(row.enrollmentId);
+  showView('add');
 }
 
 // ---- roster (server-side search, filter and paging) ----
@@ -272,7 +409,7 @@ function goAddMarks(courseId) { ADD.wantCourse = courseId; showView('add'); }
 // ============================================================
 // ADD STUDENT MARKS  (course first, then a student who enrolled in it)
 // ============================================================
-const ADD = { students: [], cur: null, wantCourse: null, seq: 0 };
+const ADD = { students: [], cur: null, wantCourse: null, wantEnrollment: null, seq: 0 };
 let addSeq = 0;
 const previewAdd = debounce(async () => {
   const seq = ++addSeq;
@@ -292,7 +429,9 @@ async function renderAdd() {
   try { await loadMyCourses(); } catch (e) { return showAlert('add-alert', 'error', '⚠️ ' + esc(e.message)); }
   const sel = $('add-course');
   const keep = ADD.wantCourse || +sel.value;
+  const keepEnrollment = ADD.wantEnrollment;
   ADD.wantCourse = null;
+  ADD.wantEnrollment = null;
   const none = !LC.mine.length;
   $('add-form-body').classList.toggle('hidden', none);
   $('add-student').disabled = none;
@@ -305,7 +444,7 @@ async function renderAdd() {
   }
   sel.innerHTML = LC.mine.map(c => `<option value="${c.id}">${esc(c.code)} - ${esc(c.name)} (${c.pending} awaiting marks)</option>`).join('');
   sel.value = LC.mine.some(c => c.id === keep) ? keep : LC.mine[0].id;
-  await pickAddCourse();
+  await pickAddCourse(keepEnrollment);
 }
 async function pickAddCourse(keepEnrollment) {
   const courseId = +$('add-course').value;
