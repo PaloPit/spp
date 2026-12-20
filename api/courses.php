@@ -35,27 +35,16 @@ if (is_post()) {
             api_error('That class does not exist or has no lecturer assigned.', 404);
         }
 
-        // One class per subject: enrolling in the same subject under a second lecturer in the same semester is not allowed.
-        $st = db()->prepare(
-            'SELECT u.full_name FROM enrollments e
-             JOIN student_records sr ON sr.id = e.student_record_id
-             JOIN courses c ON c.id = e.course_id
-             LEFT JOIN course_lecturers cl ON cl.course_id = c.id
-             LEFT JOIN users u ON u.id = cl.lecturer_id
-             WHERE sr.matric_no = ? AND e.semester = ? AND c.code = ? AND e.course_id <> ? LIMIT 1'
-        );
-        $st->execute([$matric, $semester, $course['code'], $courseId]);
-        if (($other = $st->fetch()) !== false) {
-            api_error('You are already enrolled in ' . $course['code'] . ' with ' . ($other['full_name'] ?: 'another lecturer')
-                . ' for ' . $semester . '. Leave that class first if you want to switch lecturers.', 409);
+        try {
+            [$id, $already] = rec_enroll(
+                $matric,
+                $user['full_name'],
+                $courseId,
+                $semester
+            );
+        } catch (RecException $ex) {
+            api_error($ex->getMessage(), 409);
         }
-
-        [$id, $already] = rec_enroll(
-            $matric,
-            $user['full_name'],
-            $courseId,
-            $semester
-        );
 
         if ($already) {
             api_error(
@@ -282,6 +271,8 @@ foreach ($st->fetchAll() as $e) {
 api_out([
     'ok' => true,
     'semester' => $semester,
+    'subjectCount' => rec_enrolled_subject_count(db(), $matric, $semester),
+    'maxSubjects' => REC_MAX_SUBJECTS_PER_SEMESTER,
     'catalog' => $catalog,
     'mine' => $mine
 ]);

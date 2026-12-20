@@ -97,26 +97,77 @@ function rec_course_code_ok(string $code): bool
     return (bool) preg_match('/^[A-Z0-9][A-Z0-9 ._-]{1,19}$/', $code);
 }
 
+/** A subject code counts once, even if several lecturers offer separate classes. */
+const REC_MAX_SUBJECTS_PER_SEMESTER = 6;
+
+function rec_enrolled_subject_count(PDO $pdo, string $matric, string $semester): int
+{
+    $st = $pdo->prepare(
+        'SELECT COUNT(DISTINCT c.code)
+         FROM enrollments e
+         JOIN student_records sr ON sr.id = e.student_record_id
+         JOIN courses c ON c.id = e.course_id
+         WHERE sr.matric_no = ? AND e.semester = ?'
+    );
+    $st->execute([$matric, $semester]);
+    return (int) $st->fetchColumn();
+}
+
 /**
  * Enroll a student in a course for a semester (marks stay empty = "awaiting marks").
  * Creates the student's record on their first enrollment. Returns [enrollmentId, alreadyEnrolled].
+ * The student record lock serializes simultaneous enrollment requests for this student.
  */
 function rec_enroll(string $matric, string $fullName, int $courseId, string $semester): array
 {
     $pdo = db();
-    $pdo->prepare('INSERT INTO student_records (matric_no, full_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE full_name = VALUES(full_name)')
-        ->execute([$matric, $fullName]);
-    $st = $pdo->prepare('SELECT id FROM student_records WHERE matric_no = ?');
-    $st->execute([$matric]);
-    $srId = (int) $st->fetchColumn();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('INSERT INTO student_records (matric_no, full_name) VALUES (?, ?) ON DUPLICATE KEY UPDATE full_name = VALUES(full_name)')
+            ->execute([$matric, $fullName]);
+        $st = $pdo->prepare('SELECT id FROM student_records WHERE matric_no = ? FOR UPDATE');
+        $st->execute([$matric]);
+        $srId = (int) $st->fetchColumn();
 
-    $st = $pdo->prepare('SELECT id FROM enrollments WHERE student_record_id = ? AND course_id = ? AND semester = ?');
-    $st->execute([$srId, $courseId, $semester]);
-    if ($id = $st->fetchColumn()) {
-        return [(int) $id, true];
+        // An already enrolled class is reported as such, not as an attempted seventh subject.
+        $st = $pdo->prepare('SELECT id FROM enrollments WHERE student_record_id = ? AND course_id = ? AND semester = ?');
+        $st->execute([$srId, $courseId, $semester]);
+        if ($id = $st->fetchColumn()) {
+            $pdo->commit();
+            return [(int) $id, true];
+        }
+
+        // Keep the one-class-per-subject rule inside the same transaction as the limit.
+        $st = $pdo->prepare(
+            'SELECT c.code, u.full_name
+             FROM enrollments e
+             JOIN courses c ON c.id = e.course_id
+             JOIN courses target_course ON target_course.id = ? AND target_course.code = c.code
+             LEFT JOIN course_lecturers cl ON cl.course_id = c.id
+             LEFT JOIN users u ON u.id = cl.lecturer_id
+             WHERE e.student_record_id = ? AND e.semester = ? LIMIT 1'
+        );
+        $st->execute([$courseId, $srId, $semester]);
+        if ($other = $st->fetch()) {
+            throw new RecException('You are already enrolled in ' . $other['code'] . ' with '
+                . ($other['full_name'] ?: 'another lecturer') . ' for ' . $semester
+                . '. Leave that class first if you want to switch lecturers.');
+        }
+
+        if (rec_enrolled_subject_count($pdo, $matric, $semester) >= REC_MAX_SUBJECTS_PER_SEMESTER) {
+            throw new RecException('You have reached the maximum of ' . REC_MAX_SUBJECTS_PER_SEMESTER
+                . ' subjects for this semester. Please unenroll from a subject before enrolling in another.');
+        }
+
+        $pdo->prepare('INSERT INTO enrollments (student_record_id, course_id, semester) VALUES (?, ?, ?)')
+            ->execute([$srId, $courseId, $semester]);
+        $id = (int) $pdo->lastInsertId();
+        $pdo->commit();
+        return [$id, false];
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $ex;
     }
-    $pdo->prepare('INSERT INTO enrollments (student_record_id, course_id, semester) VALUES (?, ?, ?)')->execute([$srId, $courseId, $semester]);
-    return [(int) $pdo->lastInsertId(), false];
 }
 
 /** The enrollment + its course and student, or null. */

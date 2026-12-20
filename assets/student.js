@@ -470,8 +470,38 @@ function removeTyping(id) { const el = $(id); if (el) el.remove(); }
 let ENR = {
     semester: '',
     catalog: [],
-    mine: []
+    mine: [],
+    subjectCount: 0,
+    maxSubjects: 6
 };
+
+function enrollmentCount() {
+    if (Number.isInteger(ENR.subjectCount) && ENR.subjectCount >= 0) return ENR.subjectCount;
+    // Compatibility with an older API while the updated files are deployed.
+    return new Set(ENR.mine.filter(c => c.semester === ENR.semester).map(c => String(c.code).toUpperCase())).size;
+}
+
+function enrollmentLimit() {
+    return Number.isInteger(ENR.maxSubjects) && ENR.maxSubjects > 0 ? ENR.maxSubjects : 6;
+}
+
+function enrollmentLimitReached() {
+    return enrollmentCount() >= enrollmentLimit();
+}
+
+function renderEnrollmentLimit() {
+    const count = enrollmentCount();
+    const max = enrollmentLimit();
+    const countEl = $('enr-subject-count');
+    const message = $('enr-limit-message');
+    if (countEl) countEl.textContent = count + ' / ' + max + ' this semester';
+    if (message) {
+        message.textContent = count >= max
+            ? 'Subject limit reached. Unenroll from a subject first to enroll in another.'
+            : 'You can enroll in a maximum of ' + max + ' subjects per semester.';
+        message.style.color = count >= max ? 'var(--yellow)' : '';
+    }
+}
 
 async function loadEnroll() {
     try {
@@ -491,6 +521,7 @@ async function loadEnroll() {
         return;
     }
 
+    renderEnrollmentLimit();
     renderEnrollMine();
     renderEnrollCatalog();
 }
@@ -629,6 +660,8 @@ function renderEnrollCatalog() {
                                 ? `<span style="font-size:0.78rem;color:var(--text3)">
                                     Enrolled with ${esc(c.enrolledWith)}
                                    </span>`
+                                : enrollmentLimitReached()
+                                ? `<button type="button" class="btn btn-ghost btn-sm" disabled title="Maximum subjects reached">Limit reached</button>`
                                 : `<button
                                     class="btn btn-primary btn-sm"
                                     onclick="enrollCourse(${c.id})">
@@ -653,6 +686,10 @@ function renderEnrollCatalog() {
 
 // ENROL IN A SPECIFIC LECTURER'S CLASS
 async function enrollCourse(id) {
+    if (enrollmentLimitReached()) {
+        showAlert('enr-alert', 'error', '⚠️ You have reached the maximum of ' + enrollmentLimit() + ' subjects this semester. Unenroll from a subject first.');
+        return;
+    }
     try {
         const d = await api('courses.php', {
             body: {

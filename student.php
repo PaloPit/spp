@@ -89,7 +89,8 @@ $user = require_role('student');
       </div>
       <div id="enr-alert"></div>
       <div class="card">
-        <div class="card-title">✅ My Enrolled Courses</div>
+        <div class="card-title">✅ My Enrolled Courses <span id="enr-subject-count" class="badge" style="margin-left:auto" aria-live="polite">— / 6 this semester</span></div>
+        <div id="enr-limit-message" class="card-subtitle" role="status" style="margin-bottom:0.75rem">You can enroll in a maximum of 6 subjects per semester.</div>
         <div id="enr-mine" style="overflow-x:auto"></div>
       </div>
       <div class="card">
