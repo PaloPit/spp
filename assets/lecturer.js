@@ -144,8 +144,7 @@ async function loadSupportCentre(offset = 0) {
     $('support-metrics').innerHTML = [
       card('🚨', 'High-risk students', n(count.highRiskStudents), 'Unique students in your classes'),
       card('📝', 'Pending marks', n(count.pendingMarks), 'Subject enrollments missing coursework'),
-      card('📈', 'Predicted improvement', n(count.comparableStudents) ? n(count.improvingStudents) : '—',
-        n(count.comparableStudents) ? 'Students with a higher saved prediction' : 'No comparable predictions yet')
+      card('📋', 'Open follow-ups', count.openFollowups == null ? '—' : n(count.openFollowups), 'Subject follow-ups pending or in progress')
     ].join('');
     renderSupportTable();
   } catch (e) {

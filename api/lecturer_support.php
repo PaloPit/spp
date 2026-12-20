@@ -112,14 +112,12 @@ $requestedSemester = is_string($_GET['semester'] ?? null) ? $_GET['semester'] : 
 if (in_array($requestedSemester, $semesters, true)) $semester = $requestedSemester;
 $isCurrentSemester = $semester === $currentSemester;
 
-// Use saved predictions only, not a fresh model run. Compare the most recent earlier
-// prediction for the SAME enrollment and model version; a model replacement is not progress.
+// Use the current saved prediction and latest lecturer follow-up for each enrollment.
 $st = $pdo->prepare(
     'SELECT e.id enrollment_id, e.student_record_id, e.course_id, sr.matric_no, sr.full_name, sr.department, adv.full_name advisor_name,
             c.code, c.name course_name, e.attendance_pct,
             e.midterm_score, e.assignments_avg, e.quizzes_avg, e.participation_score, e.projects_score,
             prediction.risk_level, prediction.predicted_total, prediction.predicted_grade,
-            previous_prediction.predicted_total previous_total,
             f.action_type, f.status
      FROM enrollments e
      JOIN course_lecturers cl ON cl.course_id = e.course_id AND cl.lecturer_id = ?
@@ -128,11 +126,6 @@ $st = $pdo->prepare(
      JOIN courses c ON c.id = e.course_id
      LEFT JOIN predictions prediction ON prediction.id = (
          SELECT p.id FROM predictions p WHERE p.enrollment_id = e.id AND p.is_current = 1 ORDER BY p.id DESC LIMIT 1
-     )
-     LEFT JOIN predictions previous_prediction ON previous_prediction.id = (
-         SELECT p.id FROM predictions p
-         WHERE p.enrollment_id = e.id AND p.model_id = prediction.model_id
-           AND p.id < prediction.id ORDER BY p.id DESC LIMIT 1
      )
      LEFT JOIN spp_lecturer_followups f ON f.id = (
          SELECT i.id FROM spp_lecturer_followups i
@@ -147,8 +140,7 @@ $fields = [
     'quizzes_avg' => 'Quizzes', 'participation_score' => 'Participation', 'projects_score' => 'Projects',
 ];
 $highStudents = [];
-$improvingStudents = [];
-$comparableStudents = [];
+$openFollowups = 0;
 $pendingMarks = 0;
 $rows = [];
 foreach ($st as $r) {
@@ -165,20 +157,14 @@ foreach ($st as $r) {
     // Incomplete coursework does not receive an actionable risk label from stale predictions.
     $risk = $pending ? null : $r['risk_level'];
     $predicted = $pending || $r['predicted_total'] === null ? null : (float) $r['predicted_total'];
-    $previous = $r['previous_total'] === null ? null : (float) $r['previous_total'];
-    $delta = $predicted !== null && $previous !== null ? round($predicted - $previous, 2) : null;
-    $improving = $delta !== null && $delta > 0;
     $sid = (int) $r['student_record_id'];
     if ($risk === 'High Risk') $highStudents[$sid] = true;
-    if ($delta !== null) $comparableStudents[$sid] = true;
-    if ($improving) $improvingStudents[$sid] = true;
     $status = $r['status'] ?: 'not_started';
-    $needsAttention = $pending || $risk === 'High Risk' || $risk === 'Medium Risk' || $predicted === null
-        || in_array($status, ['pending', 'in_progress'], true);
+    if (in_array($status, ['pending', 'in_progress'], true)) $openFollowups++;
     $issue = $pending ? 'Missing: ' . implode(', ', $missing)
         : ($risk === 'High Risk' || $risk === 'Medium Risk'
             ? ($lowestName ? 'Lowest assessment: ' . $lowestName . ' (' . round($lowest, 1) . '%)' : 'Review coursework')
-            : ($predicted === null ? 'Prediction not available yet' : ($improving ? 'Predicted mark increased by ' . $delta : 'On track')));
+            : ($predicted === null ? 'Prediction not available yet' : 'On track'));
     $rows[] = [
         'enrollmentId' => (int) $r['enrollment_id'], 'courseId' => (int) $r['course_id'],
         'matric' => $r['matric_no'], 'name' => $r['full_name'],
@@ -188,9 +174,7 @@ foreach ($st as $r) {
         'code' => $r['code'], 'courseName' => $r['course_name'],
         'canEdit' => $isCurrentSemester,
         'risk' => $risk, 'issue' => $issue, 'pendingMarks' => $pending,
-        'improving' => $improving, 'predictedChange' => $delta,
         'status' => $status, 'actionType' => $r['action_type'],
-        'attention' => $needsAttention,
     ];
 }
 
@@ -202,10 +186,9 @@ $filtered = array_values(array_filter($rows, static function (array $r) use ($fi
         'medium' => $r['risk'] === 'Medium Risk',
         'low' => $r['risk'] === 'Low Risk',
         'missing' => $r['pendingMarks'],
-        'improving' => $r['improving'],
         'followups' => $r['status'] !== 'not_started',
         'all' => true,
-        default => $r['attention'],
+        default => true,
     };
     return $match && ($q === '' || str_contains(mb_strtolower($r['name'] . ' ' . $r['matric'] . ' ' . $r['code'] . ' ' . $r['courseName'] . ' ' . ($r['department'] ?? '') . ' ' . ($r['advisorName'] ?? '')), $q));
 }));
@@ -222,8 +205,7 @@ api_out([
     'summary' => [
         'highRiskStudents' => count($highStudents),
         'pendingMarks' => $pendingMarks,
-        'improvingStudents' => count($improvingStudents),
-        'comparableStudents' => count($comparableStudents),
+        'openFollowups' => $openFollowups,
     ],
     'rows' => array_slice($filtered, $offset, $limit), 'total' => $total,
     'offset' => $offset, 'limit' => $limit,

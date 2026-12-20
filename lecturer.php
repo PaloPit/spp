@@ -83,7 +83,7 @@ $user = require_role('lecturer');
         <div class="card-subtitle" style="margin-bottom:0.8rem">View your students’ subject results, identify coursework that needs attention and record academic follow-ups.</div>
         <div id="support-alert" role="status" aria-live="polite"></div>
         <div class="metric-grid" id="support-metrics" aria-live="polite"></div>
-        <p class="form-hint" style="margin:0.5rem 0 1rem">Use predicted risk to guide a conversation, not as a final verdict. Predicted improvement compares saved estimates from the same model, not confirmed final grades.</p>
+        <p class="form-hint" style="margin:0.5rem 0 1rem">Predicted marks and risk levels are estimates, not final results.</p>
         <div class="roster-toolbar" style="align-items:flex-end">
           <div class="search-box">
             <span class="search-icon">🔍</span>
@@ -94,15 +94,13 @@ $user = require_role('lecturer');
             <select id="support-semester-select" onchange="changeSupportSemester()" style="margin-bottom:0"><option value="">Current semester</option></select>
           </div>
           <div>
-            <label for="support-filter">Show</label>
+            <label for="support-filter">Filter students</label>
             <select id="support-filter" onchange="loadSupportCentre(0)" style="margin-bottom:0">
               <option value="all">All students</option>
-              <option value="attention">Needs attention</option>
               <option value="high">High risk</option>
               <option value="medium">Medium risk</option>
               <option value="low">Low risk</option>
               <option value="missing">Pending marks</option>
-              <option value="improving">Predicted improvement</option>
               <option value="followups">Follow-up history</option>
             </select>
           </div>
