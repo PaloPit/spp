@@ -74,6 +74,41 @@ function chat_final_target_request(string $q): bool
         && chat_has($q, 'need', 'required', 'to pass', 'pass', 'get a', 'achieve', 'reach', 'target', 'minimum');
 }
 
+/** Recognize advice requests before returning a marks-only response. */
+function chat_flow_advice_assessments(string $q): array
+{
+    $matches = [];
+    foreach (['midterm'=>'mid[ -]?term','assignments'=>'assignments?','quizzes'=>'quiz(?:zes)?','participation'=>'participation','projects'=>'projects?'] as $key => $pattern) {
+        if (preg_match('/\b' . $pattern . '\b/u', $q)) $matches[] = $key;
+    }
+    return $matches;
+}
+
+function chat_flow_advice_request(string $q): bool
+{
+    if (chat_has($q, 'what if', 'suppose', 'how to enroll') || chat_final_target_request($q)) return false;
+    return (bool) preg_match('/\b(?:improve|improvement|recommendations?|study plan|priorit(?:y|ies)|focus (?:on|first|next)|(?:what|wat|wut) should i do|how (?:can|do) i (?:do better|get better))\b/u', $q)
+        || (chat_flow_advice_assessments($q) && chat_word($q, 'tip', 'tips', 'advice', 'suggestion', 'suggestions'));
+}
+
+/** Explain the requested assessment using recorded marks, then offer existing model priorities. */
+function chat_flow_model_advice(array $course, string $q, bool $authorized): array
+{
+    $result = chat_model_plan_reply(RiskModel::active(), $course, $authorized);
+    if (($course['final'] ?? null) !== null) return $result;
+    $details = [];
+    foreach (chat_flow_advice_assessments($q) as $key) {
+        $score = $course['scores'][$key] ?? null;
+        if (!is_numeric($score)) continue;
+        $details[] = CHAT_ICONS[$key] . ' **' . CHAT_LABELS[$key] . ': ' . chat_fmt((float) $score) . '% (recorded)**' . "\n"
+            . '💡 ' . CHAT_TIPS[$key];
+    }
+    if ($details) {
+        $result['reply'] = implode("\n\n", $details) . "\n\nHere is what to prioritise based on all your recorded coursework marks:\n\n" . $result['reply'];
+    }
+    return $result;
+}
+
 function chat_flow_related(string $q): bool
 {
     // Conservative local scope gate. Explicit academic anchors or short conversational
@@ -254,8 +289,8 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
             return $out($details, $pending ? 'subject_pending' : 'subject_unenrolled');
         }
         // Personalized predictions and recommendations are derived by the same trained models.
-        if (preg_match('/\b(?:improve|improvement|recommendations?|study plan|priorit(?:y|ies))\b/u', $q) && !chat_has($q, 'what if', 'suppose')) {
-            return chat_model_plan_reply(RiskModel::active(), $enrolled, $authorized);
+        if (chat_flow_advice_request($q)) {
+            return chat_flow_model_advice($enrolled, $q, $authorized);
         }
         if (chat_has($q, 'what if', 'suppose') || chat_final_target_request($q)) {
             // Use a single-course record to ensure the existing calculation cannot select a different course.
@@ -275,12 +310,14 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         if (preg_match('/\b(?:tips?|guide|revision|prepare|study|topics|syllabus)\b/u', $q) && !empty($sub['topics'])) return $out(spp_format_subject_tip($sub), 'subject_tips');
         return $out(chat_format_subject_details($user, $sub, $enrolled, null, $rec), 'subject_detail');
     }
-    if (!chat_flow_related($q)) return chat_flow_decline();
-    if (preg_match('/\b(?:improve|improvement|recommendations?|study plan|priorit(?:y|ies))\b/u', $q) && !chat_has($q, 'what if', 'suppose', 'how to enroll')) {
+    $shortAdvice = (bool) preg_match('/^(?:what|wat|wut|which) should i focus on(?: first| next)?[ ?.!,]*$/u', $q);
+    if (!chat_flow_related($q) && !$shortAdvice) return chat_flow_decline();
+    if (chat_flow_advice_request($q)) {
         $course = null;
         foreach ($rec['courses'] ?? [] as $c) if ($lastCourse && strcasecmp($c['code'], $lastCourse) === 0) { $course = $c; break; }
+        if ($shortAdvice && !$course) return chat_plan_prompt($rec);
         $course = $course ?? (!empty($rec['courses']) ? chat_worst($rec) : null);
-        if ($course) return chat_model_plan_reply(RiskModel::active(), $course, $authorized);
+        if ($course) return chat_flow_model_advice($course, $q, $authorized);
     }
     return chat_reply_local($user, $message, $rec, $lastCourse, $authorized);
 }
