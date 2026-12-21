@@ -402,5 +402,17 @@ function dashboard_boot_script(array $user): string
     ];
     return '<script>window.SPP_SESSION = '
         . json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
-        . ';</script>';
+        . ';</script>' . dashboard_notification_assets();
+}
+
+/** Load the bell independently from role-specific dashboard scripts. */
+function dashboard_notification_assets(): string
+{
+    $js = __DIR__ . '/../assets/notifications.js';
+    $css = __DIR__ . '/../assets/notifications.css';
+    // A missing or incomplete optional asset must not break the dashboard.
+    if (!is_file($js) || !is_file($css) || !@filesize($js) || !@filesize($css)) return '';
+    return '<link rel="stylesheet" href="assets/notifications.css?v=' . (int) @filemtime($css) . '">'
+        . '<script defer src="assets/notifications.js?v=' . (int) @filemtime($js)
+        . '" data-csrf="' . e(csrf_token()) . '"></script>';
 }

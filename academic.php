@@ -308,5 +308,6 @@ $reportTitle = match($user['role']) {
   <?php endif; ?>
 </main>
 </div>
+<?= function_exists('dashboard_notification_assets') ? dashboard_notification_assets() : '' ?>
 </body>
 </html>

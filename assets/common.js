@@ -97,9 +97,10 @@ function typicalError() { return MODEL && MODEL.metrics && MODEL.metrics.score_r
 const ON_PROFILE = /profile\.php$/.test(location.pathname);
 function buildSidebar(items, countLabel) {
   // A regular link keeps the Academic Centre independent of dashboard view routing.
+  const academicUrl = 'academic.php?view=' + (session.role === 'admin' ? 'semesters' : 'history');
   items = [...items, {
-    view: 'academic-centre', href: 'academic.php', icon: '🔔', label: 'Academic Centre',
-    onclick: "location.href='academic.php'"
+    view: 'academic-centre', href: academicUrl, icon: '📚', label: 'Academic Centre',
+    onclick: "location.href='" + academicUrl + "'"
   }];
   const idLine = session.role === 'student' ? 'Matric: ' + SPP.username : SPP.username;
   $('sidebar').innerHTML = `

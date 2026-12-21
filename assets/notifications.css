@@ -1,0 +1,144 @@
+/* Academic Centre notification toolbar. Uses the existing SPP palette, not a separate theme. */
+#spp-notification-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 42px;
+  margin: -.35rem 0 .75rem;
+  position: relative;
+  z-index: 70;
+}
+.spp-notify {
+  position: relative;
+  flex: 0 0 auto;
+}
+.spp-notify-button {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border, #d9dbeb);
+  border-radius: 12px;
+  background: var(--card, #fff);
+  color: var(--primary, #6657af);
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 2px 5px rgba(32, 28, 66, .06);
+}
+.spp-notify-button:hover, .spp-notify-button[aria-expanded="true"] {
+  background: var(--bg3, #eef0fb);
+  border-color: var(--primary, #6657af);
+}
+.spp-notify-button:focus-visible, .spp-notify-panel button:focus-visible, .spp-notify-panel a:focus-visible {
+  outline: 2px solid var(--primary, #6657af);
+  outline-offset: 2px;
+}
+.spp-notify-icon {width: 22px; height: 22px; display: block;}
+.spp-notify-count {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 4px;
+  border-radius: 99px;
+  color: #fff;
+  background: #c9344d;
+  border: 2px solid var(--card, #fff);
+  font: 700 11px/17px Inter, Arial, sans-serif;
+  text-align: center;
+}
+.spp-notify-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(390px, calc(100vw - 2rem));
+  background: var(--card, #fff);
+  border: 1px solid var(--border, #d9dbeb);
+  border-radius: 15px;
+  box-shadow: 0 15px 45px rgba(33, 24, 66, .19);
+  overflow: hidden;
+  text-align: left;
+  color: var(--text, #1e223c);
+}
+.spp-notify-panel[hidden], .spp-notify-count[hidden] {display:none!important}
+.spp-notify-head {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border, #e4e5ec);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.spp-notify-title {font-size:1rem;font-weight:750;}
+.spp-notify-meta {font-size:.76rem;color:var(--text3, #777b93);margin-top:.15rem}
+.spp-notify-panel .spp-notify-text-btn {
+  color:var(--primary, #6657af);
+  font:600 .75rem Inter,Arial,sans-serif;
+  background:none;
+  border:0;
+  padding:.35rem .5rem;
+  border-radius:6px;
+  cursor:pointer;
+}
+.spp-notify-text-btn:hover {background:var(--bg3, #eef0fb)!important}
+.spp-notify-text-btn:disabled {opacity:.45;cursor:default}
+.spp-notify-list {max-height:min(410px, 60vh);overflow-y:auto;}
+.spp-notify-row {
+  padding:.9rem 1rem;
+  display:flex;
+  align-items:flex-start;
+  gap:.75rem;
+  border-bottom:1px solid var(--border, #e4e5ec);
+}
+.spp-notify-row:last-child {border-bottom:0}
+.spp-notify-row.is-unread {background:var(--bg3, #eef0fb)}
+.spp-notify-type {
+  flex:none;
+  width:35px;
+  height:35px;
+  border-radius:11px;
+  display:grid;
+  place-items:center;
+  font-size:17px;
+  background:rgba(106, 95, 190, .12);
+}
+.spp-notify-type.is-risk {background:rgba(210, 51, 67, .12)}
+.spp-notify-content {min-width:0;flex:1}
+.spp-notify-item-title {font-size:.85rem;font-weight:700;overflow-wrap:anywhere}
+.spp-notify-item-body {
+  font-size:.78rem;
+  line-height:1.45;
+  margin:.26rem 0;
+  color:var(--text2, #55596f);
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.spp-notify-item-bottom {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.spp-notify-item-date {font-size:.68rem;color:var(--text3, #777b93)}
+.spp-notify-dot {display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:var(--primary, #6657af);vertical-align:middle}
+.spp-notify-empty {padding:1.5rem 1rem;font-size:.83rem;text-align:center;color:var(--text3, #777b93)}
+.spp-notify-error {padding:.65rem 1rem;color:var(--red, #bc2549);font-size:.77rem}
+.spp-notify-footer {
+  display:block;
+  text-align:center;
+  padding:.9rem 1rem;
+  border-top:1px solid var(--border, #e4e5ec);
+  text-decoration:none;
+  font-size:.8rem;
+  font-weight:700;
+  color:var(--primary, #6657af);
+}
+.spp-notify-footer:hover {background:var(--bg3, #eef0fb)}
+@media(max-width: 900px) {
+  #spp-notification-toolbar {margin:0 0 .65rem}
+  .spp-notify-panel {width:min(380px,calc(100vw - 2rem))}
+}
+@media print {
+  #spp-notification-toolbar {display:none!important}
+}
