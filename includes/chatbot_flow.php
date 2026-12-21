@@ -114,6 +114,9 @@ function chat_flow_related(string $q): bool
     // Conservative local scope gate. Explicit academic anchors or short conversational
     // controls are required; generic words such as why, explain, help and tips are not enough.
     return chat_final_target_request($q)
+        // Accept natural word-order variations about problematic enrolled subjects.
+        || (chat_word($q, 'course', 'courses', 'subject', 'subjects', 'class', 'classes')
+            && chat_word($q, 'problem', 'problematic', 'weak', 'weakest', 'struggling', 'struggle', 'failing', 'worst', 'trouble'))
         || (bool) preg_match('/\b(?:academic|coursework|assessment[s]?|mid[ -]?term|assignment[s]?|quiz(?:zes)?|participation|attendance|lecturer[s]?|advisor[s]?|enroll(?:ed|ment)?|enrol(?:led|ment)?|semester|cgpa|gpa|predicted (?:mark|grade|final|risk)|prediction model|student performance|risk level|my (?:risk|grade[s]?|mark[s]?|score[s]?|result[s]?|performance|course[s]?|subject[s]?|status)|final (?:exam|mark|grade|result)|problematic (?:course|subject)|study (?:plan|tips|guide)|each subject|all subjects|enrolled subjects|grade weightage|pass or fail|will i pass|can i pass|model[- ]based|random forest|ridge regression)\b/u', $q)
         || (chat_has($q, 'what if', 'suppose') && chat_word($q, 'projects', 'project', 'midterm', 'assignments', 'quizzes', 'participation'))
         || (bool) preg_match('/^(?:hi|hello|hey|hai|salam|help|menu|thanks|thank you|bye|goodbye|who are you|what can you do|how can i improve|why this prediction|how am i doing|what is my risk|which assessment should i improve first|how accurate is the prediction|bagaimana saya boleh meningkatkan prestasi akademik saya)[ ?.!,]*$/u', $q);
@@ -255,7 +258,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         return chat_plan_prompt($rec);
     }
     // The risk shortcut must ask which subject, even with an existing course context.
-    if (in_array($planQuestion, ['my risk level', 'what is my risk level', 'what is my risk', 'risk level', 'show my risk level', "what's my risk level"], true)) {
+    if (preg_match('/^(?:(?:what is|what\'s|show(?: me)?|tell me|check|can you (?:show|tell) me) )?(?:my |the )?(?:(?:current|predicted) ){0,2}risk(?: level)?$/u', $planQuestion)) {
         return chat_plan_prompt($rec, '', true);
     }
     preg_match_all('/\b[a-z]{4}\s*\d{4}\b/i', $q, $codeMentions);
