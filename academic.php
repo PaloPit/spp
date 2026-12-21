@@ -233,7 +233,7 @@ $reportTitle = match($user['role']) {
       <div class="card-title">Semester Performance History</div>
       <p class="ac-subtle" style="margin-bottom:1rem"><?= $user['role']==='student' ? 'Your subjects across all semesters.' : ($user['role']==='lecturer' ? 'Enrollments in classes you currently teach.' : 'Enrollments of your currently assigned advisees.') ?> Each average uses the latest saved predictions in that semester, not the actual final grades or CGPA.</p>
       <?php if (!$history): ?><p class="ac-subtle">No enrolled subjects are available yet.</p><?php else: ?>
-      <div class="table-wrap"><table><thead><tr><th>Semester</th><th>Enrollments</th><th>With prediction</th><th>Average prediction</th><th>High</th><th>Medium</th><th>Low</th><th>Report</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Semester</th><th>Enrollments</th><th>With prediction</th><th>Average Mark Prediction</th><th>High</th><th>Medium</th><th>Low</th><th>Report</th></tr></thead><tbody>
       <?php foreach ($history as $row): $pct = $row['average_mark'] !== null ? max(0, min(100, (float) $row['average_mark'])) : null; ?>
         <tr><td><strong><?= e($row['semester']) ?></strong><?= $row['semester'] === $active ? ' · Active' : '' ?></td>
           <td><?= (int) $row['enrollments'] ?></td><td><?= (int) $row['scored'] ?></td>
