@@ -125,6 +125,16 @@ function db(): PDO
             error_log('[SPP] automatic database upgrade failed: ' . $ex->getMessage());
         }
     }
+    // Academic Centre may override the configured default semester. Older deployments
+    // without the optional settings table retain their existing config value.
+    try {
+        $activeSemester = $pdo->query('SELECT active_semester FROM spp_academic_settings WHERE id = 1')->fetchColumn();
+        if (is_string($activeSemester) && $activeSemester !== '') {
+            $SPP_CONFIG['default_semester'] = $activeSemester;
+        }
+    } catch (PDOException $ex) {
+        if ((int) ($ex->errorInfo[1] ?? 0) !== 1146) throw $ex;
+    }
     return $pdo;
 }
 

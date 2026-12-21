@@ -585,7 +585,9 @@ function renderEnrollMine() {
 
                         <td style="${td};text-align:right">
                             ${
-                                c.hasMarks
+                                c.semester !== ENR.semester
+                                ? `<span style="font-size:0.78rem;color:var(--text3)">Previous semester</span>`
+                                : c.hasMarks
                                 ? `<span style="font-size:0.78rem;color:var(--text3)">
                                     Contact lecturer to withdraw
                                    </span>`
@@ -694,7 +696,8 @@ async function enrollCourse(id) {
         const d = await api('courses.php', {
             body: {
                 action: 'enroll',
-                courseId: id
+                courseId: id,
+                semester: ENR.semester
             }
         });
 

@@ -18,6 +18,10 @@ if (is_post()) {
 
     // ENROL
     if ($action === 'enroll') {
+        // Protect against an enrollment button left open while the admin changes semesters.
+        if (!is_string($b['semester'] ?? null) || $b['semester'] !== $semester) {
+            api_error('The active semester has changed or the page is out of date. Refresh the enrollment page and try again.', 409);
+        }
         $courseId = (int) ($b['courseId'] ?? 0);
 
         $st = db()->prepare(
@@ -72,6 +76,7 @@ if (is_post()) {
         $st = db()->prepare(
             'SELECT
                 e.id,
+                e.semester,
                 e.attendance_pct,
                 e.midterm_score,
                 e.assignments_avg,
@@ -100,6 +105,11 @@ if (is_post()) {
 
         if (!$enrollment) {
             api_error('Enrollment not found.', 404);
+        }
+
+        // Historical enrollments must remain available for performance history and reports.
+        if ($enrollment['semester'] !== $semester) {
+            api_error('Previous-semester enrollments are read-only. Contact your academic advisor if a correction is needed.', 409);
         }
 
         // Prevent unenrolment if assessment marks already exist.

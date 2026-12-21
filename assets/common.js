@@ -96,6 +96,11 @@ function typicalError() { return MODEL && MODEL.metrics && MODEL.metrics.score_r
 // ============================================================
 const ON_PROFILE = /profile\.php$/.test(location.pathname);
 function buildSidebar(items, countLabel) {
+  // A regular link keeps the Academic Centre independent of dashboard view routing.
+  items = [...items, {
+    view: 'academic-centre', href: 'academic.php', icon: '🔔', label: 'Academic Centre',
+    onclick: "location.href='academic.php'"
+  }];
   const idLine = session.role === 'student' ? 'Matric: ' + SPP.username : SPP.username;
   $('sidebar').innerHTML = `
     <div class="sidebar-logo"><span style="font-size:1.6rem">🎓</span><span class="logo-text">Student Performance Prediction</span></div>
