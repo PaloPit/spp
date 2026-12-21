@@ -44,9 +44,13 @@ try {
         if ($row) security_log($pdo, (int) $row['id'], 'login_failed');
         $fail('Invalid ID, role or password.');
     }
+    $access = account_access_get($pdo, (int) $row['id']);
+    if ($access['suspended']) {
+        $fail('Your account has been suspended. Please contact your system administrator.');
+    }
     security_clear_attempt($pdo, 'login', $userId);
     security_log($pdo, (int) $row['id'], 'login_success');
-    login_user((int) $row['id'], $hash);
+    login_user((int) $row['id'], $hash, $access['stamp']);
     redirect(SPP_HOME[$role]);
 } catch (Throwable $ex) {
     error_log('[SPP] Sign-in could not be completed.');

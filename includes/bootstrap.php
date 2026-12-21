@@ -162,6 +162,7 @@ function flash_get(): array
 }
 
 // ---------------------------------------------------------------- auth
+require_once __DIR__ . '/account_access.php';
 /** Currently logged-in user (fresh from the database), or null. */
 function current_user(): ?array
 {
@@ -176,12 +177,15 @@ function current_user(): ?array
         );
         $st->execute([(int) $_SESSION['uid']]);
         $row = $st->fetch();
-        if ($row && isset($_SESSION['credential_stamp'])
+        $access = $row ? account_access_get(db(), (int) $row['id']) : null;
+        if ($row && !$access['suspended']
+            && hash_equals($access['stamp'], (string) ($_SESSION['access_stamp'] ?? ''))
+            && isset($_SESSION['credential_stamp'])
             && hash_equals(hash('sha256', $row['password_hash']), (string) $_SESSION['credential_stamp'])) {
             unset($row['password_hash']);
             $user = $row;
         } else {
-            // Password change or account deletion invalidates old sessions.
+            // Password changes, account access changes or account deletion invalidate old sessions.
             $_SESSION = [];
             session_regenerate_id(true);
         }
@@ -216,12 +220,13 @@ function require_role(string $role): array
     return $user;
 }
 
-function login_user(int $id, string $passwordHash): void
+function login_user(int $id, string $passwordHash, string $accessStamp = ''): void
 {
     session_regenerate_id(true);
     $_SESSION = [];
     $_SESSION['uid'] = $id;
     $_SESSION['credential_stamp'] = hash('sha256', $passwordHash);
+    $_SESSION['access_stamp'] = $accessStamp;
     $_SESSION['last_seen'] = time();
     $_SESSION['chat_session_id'] = 'sess_' . bin2hex(random_bytes(8));
     unset($_SESSION['csrf']);

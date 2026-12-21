@@ -1,4 +1,4 @@
-// Admin-only dashboard: subject catalogue and staff invitations.
+// Admin-only dashboard: account management, subject catalogue and staff invitations.
 const AUTH_OK = requireRole('admin');
 // ---------------- Add New Course ----------------
 async function createAdvisorCourse() {
@@ -13,6 +13,8 @@ async function createAdvisorCourse() {
     } });
     $('adv-course-form').reset();
     showAlert('adv-course-alert', 'success', '✅ ' + esc(d.message));
+    $('admin-subject-search').value = '';
+    await loadAdminSubjects(1);
   } catch (e) {
     showAlert('adv-course-alert', 'error', '⚠️ ' + esc(e.message));
   } finally {
@@ -115,16 +117,153 @@ async function revokeStaffInvitation(id, btn) {
   }
 }
 
+// ---------------- System administration ----------------
+const adminRoleName = role => ({student:'Student', lecturer:'Lecturer', advisor:'Academic Advisor', admin:'Admin'}[role] || role);
+function adminTable(headers, body) {
+  return '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') +
+    '</tr></thead><tbody>' + body + '</tbody></table>';
+}
+function adminPagination(prefix, d) {
+  const end = Math.min(d.total, d.page * d.size);
+  $('admin-' + prefix + '-page').textContent = d.total ? 'Showing ' + ((d.page - 1) * d.size + 1) + '–' + end + ' of ' + d.total : 'No results';
+  $('admin-' + prefix + '-prev').disabled = d.page <= 1;
+  $('admin-' + prefix + '-next').disabled = end >= d.total;
+}
+async function loadAdminOverview() {
+  const wrap = $('admin-overview-metrics');
+  wrap.textContent = 'Loading overview…';
+  try {
+    const {counts} = await api('admin_management.php?view=overview');
+    wrap.innerHTML = [
+      ['🎓','Students',counts.student], ['👨‍🏫','Lecturers',counts.lecturer],
+      ['🧑‍💼','Academic Advisors',counts.advisor], ['🛡️','Administrators',counts.admin],
+      ['📚','Subjects',counts.subjects], ['🔒','Suspended Accounts',counts.suspended]
+    ].map(([icon, label, value]) => '<div class="metric-card"><div class="m-icon">' + icon + '</div><div class="m-label">' + label + '</div><div class="m-value">' + esc(value) + '</div></div>').join('');
+  } catch (e) { wrap.textContent = e.message; }
+}
+
+let adminUsersPage = 1, adminUsersRequest = 0, adminUserRows = [], adminSelectedAccount = null;
+function clearAdminAccountAction() {
+  if ($('admin-account-submit').disabled) return;
+  adminSelectedAccount = null;
+  $('admin-account-action-form').reset();
+  $('admin-account-action').classList.add('hidden');
+}
+async function loadAdminUsers(page = 1) {
+  clearAdminAccountAction();
+  const request = ++adminUsersRequest;
+  const wrap = $('admin-users-table');
+  wrap.textContent = 'Loading accounts…';
+  $('admin-users-prev').disabled = true;
+  $('admin-users-next').disabled = true;
+  $('admin-users-page').textContent = '';
+  try {
+    const query = new URLSearchParams({ view: 'users', page: String(page),
+      q: $('admin-user-search').value.trim(), role: $('admin-user-role').value, status: $('admin-user-status').value });
+    const d = await api('admin_management.php?' + query);
+    if (request !== adminUsersRequest) return;
+    adminUsersPage = d.page;
+    adminUserRows = d.rows;
+    const body = d.rows.map((r, i) => {
+      const suspended = r.status === 'suspended';
+      const action = r.role === 'admin' ? 'Protected' :
+        '<button type="button" class="btn btn-' + (suspended ? 'primary' : 'danger') + ' btn-sm" onclick="selectAdminAccount(' + i + ')">' + (suspended ? 'Reactivate' : 'Suspend') + '</button>';
+      return '<tr><td>' + esc(r.user_id) + '</td><td><strong>' + esc(r.full_name) + '</strong></td><td>' + esc(r.email) + '</td><td>' + esc(adminRoleName(r.role)) +
+        '</td><td><span class="badge" style="color:var(--' + (suspended ? 'red' : 'green') + ')">' + (suspended ? 'Suspended' : 'Active') + '</span></td><td>' + action + '</td></tr>';
+    }).join('');
+    wrap.innerHTML = body ? adminTable(['ID','Full Name','Email','Role','Status','Action'], body) : emptyNote('No matching accounts.');
+    adminPagination('users', d);
+  } catch (e) { if (request === adminUsersRequest) wrap.textContent = e.message; }
+}
+function selectAdminAccount(index) {
+  if ($('admin-account-submit').disabled) return;
+  const r = adminUserRows[index];
+  if (!r || r.role === 'admin') return;
+  adminSelectedAccount = { id: r.id, action: r.status === 'suspended' ? 'reactivated' : 'suspended' };
+  const reactivate = adminSelectedAccount.action === 'reactivated';
+  $('admin-account-action-form').reset();
+  $('admin-account-action-title').textContent = (reactivate ? 'Reactivate ' : 'Suspend ') + r.full_name + ' (' + r.user_id + ')';
+  $('admin-account-action-description').textContent = reactivate ? 'Restore sign-in access. The user must sign in again.' : 'This blocks sign-in and invalidates existing sessions. Academic records remain unchanged.';
+  $('admin-account-submit').textContent = reactivate ? 'Confirm Reactivation' : 'Confirm Suspension';
+  $('admin-account-action').classList.remove('hidden');
+  $('admin-account-action').scrollIntoView({behavior:'smooth', block:'nearest'});
+  $('admin-account-reason').focus();
+}
+async function submitAdminAccountAction() {
+  const btn = $('admin-account-submit');
+  if (!adminSelectedAccount || btn.disabled) return;
+  btn.disabled = true;
+  $('admin-account-cancel').disabled = true;
+  const selected = adminSelectedAccount;
+  let success = false;
+  try {
+    const d = await api('admin_management.php', {body: {id: selected.id, action: selected.action,
+      reason: $('admin-account-reason').value.trim(), password: $('admin-account-password').value}});
+    showAlert('admin-user-alert', 'success', esc(d.message));
+    success = true;
+  } catch (e) {
+    showAlert('admin-user-alert', 'error', esc(e.message));
+  } finally {
+    $('admin-account-password').value = '';
+    btn.disabled = false;
+    $('admin-account-cancel').disabled = false;
+  }
+  if (success) {
+    clearAdminAccountAction();
+    await loadAdminUsers(adminUsersPage);
+  }
+}
+
+let adminSubjectsPage = 1, adminSubjectsRequest = 0;
+async function loadAdminSubjects(page = 1) {
+  const request = ++adminSubjectsRequest;
+  const wrap = $('admin-subjects-table');
+  wrap.textContent = 'Loading subjects…';
+  $('admin-subjects-prev').disabled = true;
+  $('admin-subjects-next').disabled = true;
+  $('admin-subjects-page').textContent = '';
+  try {
+    const d = await api('admin_management.php?' + new URLSearchParams({ view:'subjects', page:String(page), q:$('admin-subject-search').value.trim() }));
+    if (request !== adminSubjectsRequest) return;
+    adminSubjectsPage = d.page;
+    const body = d.rows.map(r => '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.name) + '</td></tr>').join('');
+    wrap.innerHTML = body ? adminTable(['Course Code','Course Name'], body) : emptyNote('No matching subjects.');
+    adminPagination('subjects', d);
+  } catch (e) { if (request === adminSubjectsRequest) wrap.textContent = e.message; }
+}
+async function loadAdminActivity() {
+  const wrap = $('admin-activity-table');
+  wrap.textContent = 'Loading activity…';
+  try {
+    const d = await api('admin_management.php?view=activity');
+    const body = d.rows.map(r => '<tr><td>' + esc(r.created_at) + '</td><td>' + esc(r.actor_user_id) + '</td><td>' + esc(r.target_user_id) + '</td><td>' +
+      esc(adminRoleName(r.target_role)) + '</td><td>' + (r.action === 'suspended' ? 'Suspended' : 'Reactivated') + '</td><td>' + esc(r.reason) + '</td></tr>').join('');
+    wrap.innerHTML = body ? adminTable(['Date / Time','Admin ID','Account ID','Role','Action','Reason'], body) : emptyNote('No account access changes yet.');
+  } catch (e) { wrap.textContent = e.message; }
+}
+function adminView(render) {
+  clearStaffInvitation();
+  $('staff-invite-password').value = '';
+  clearAdminAccountAction();
+  render();
+}
+
 if (AUTH_OK) {
   window.VIEWS = {
-    'add-course': clearStaffInvitation,
-    'staff-invitations': renderStaffInvitations
+    'overview': () => adminView(loadAdminOverview),
+    'users': () => adminView(() => loadAdminUsers(1)),
+    'add-course': () => adminView(() => loadAdminSubjects(1)),
+    'staff-invitations': () => adminView(renderStaffInvitations),
+    'account-activity': () => adminView(loadAdminActivity)
   };
   buildSidebar([
-    { view: 'add-course', icon: '📚', label: 'Add New Subject' },
-    { view: 'staff-invitations', icon: '🔑', label: 'Staff Invitations' }
+    { view: 'overview', icon: '🏠', label: 'Overview' },
+    { view: 'users', icon: '👥', label: 'User Management' },
+    { view: 'add-course', icon: '📚', label: 'Subject Management' },
+    { view: 'staff-invitations', icon: '🔑', label: 'Staff Invitations' },
+    { view: 'account-activity', icon: '📋', label: 'Account Activity' }
   ], '');
-  let startView = 'staff-invitations';
+  let startView = 'overview';
   try { const v = sessionStorage.getItem('SPP_VIEW_admin'); if (v && $('view-' + v)) startView = v; } catch (e) {}
   showView(startView);
 }
