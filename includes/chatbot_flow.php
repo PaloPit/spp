@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function chat_flow_decline(): array
 {
-    return ['reply' => 'Sorry, I cannot answer this question. This is a student performance prediction system. I can answer related questions only.' . "\n\nWould you like to continue in a new chat?", 'intent' => 'unrelated', 'course' => null];
+    return ['reply' => 'Sorry, I cannot answer this question. This is a student performance prediction system. I can answer related questions only.' . "\n\nYou can ask another academic question in this chat, start a new chat, or end the chat.", 'intent' => 'unrelated', 'course' => null];
 }
 
 
@@ -16,11 +16,11 @@ function chat_flow_choice(?string $intent, string $message): ?string
     $no = in_array($choice, ['no', 'no thanks', 'no thank you', 'n', 'tidak', 'tak'], true);
     if ($intent === 'chat_ended') return 'ended';
     if ($intent === 'unrelated') {
-        if ($yes) return 'fresh';
-        if ($no) return 'end';
-        // Do not block a distress message while waiting for Yes/No.
-        if (preg_match('/kill myself|suicid|end my life|want to die|self.?harm|hurt myself|overwhelm|burnout|anxious|depress|panic|hopeless|stressed/u', $choice)) return null;
-        return 'ask_choice';
+        if ($yes || in_array($choice, ['new chat', 'yes, new chat'], true)) return 'fresh';
+        if ($no || in_array($choice, ['end chat', 'no, end chat'], true)) return 'end';
+        // The options are optional. Route any other message through the same
+        // academic scope and safety checks as an ordinary question.
+        return null;
     }
     if ($intent === 'subject_unenrolled') {
         if ($yes) return 'enroll';

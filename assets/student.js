@@ -119,12 +119,16 @@ function setChatFlow(intent, choices = []) {
   chatFlowChoices = Array.isArray(choices) ? choices : [];
   $('chat-flow-actions')?.remove();
   const ended = chatFlowIntent === 'chat_ended';
-  $('chat-input').disabled = ended;
+  const input = $('chat-input');
+  // Only an explicitly ended chat disables the composer.
+  input.disabled = ended;
+  input.readOnly = false;
   $('chat-send').disabled = chatBusy || ended;
   const typingSubject = ['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent);
   $('chat-suggestions').classList.toggle('hidden', typingSubject);
-  $('chat-input').placeholder = typingSubject
-    ? 'Type subject name, abbreviation or code…'
+  input.placeholder = ended ? 'Select New to start a fresh chat'
+    : typingSubject ? 'Type subject name, abbreviation or code…'
+    : chatFlowIntent === 'unrelated' ? 'Ask another academic question…'
     : 'Ask about your courses, marks, attendance, predictions…';
   if (typingSubject) {
     if (chatOpen) $('chat-input').focus();
@@ -135,7 +139,7 @@ function setChatFlow(intent, choices = []) {
   actions.id = 'chat-flow-actions';
   actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
   const options = chatFlowIntent === 'unrelated'
-    ? [['Yes, new chat','Yes'], ['No, end chat','No']]
+    ? [['New chat','Yes'], ['End chat','No']]
     : [['Yes, enroll','Yes'], ['No, thanks','No']];
   for (const [label, value] of options) {
     const btn = document.createElement('button');
@@ -377,6 +381,8 @@ function sendSuggestion(el) { sendChatMsg(el.textContent.trim()); }
 
 function sendChat() {
   const input = $('chat-input');
+  // Preserve the draft while an earlier request is still running.
+  if (chatBusy || input.disabled) return;
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
@@ -422,7 +428,10 @@ async function sendChatMsg(msg) {
     setChatFlow(chatFlowIntent, chatFlowChoices);
   } finally {
     chatBusy = false;
-    $('chat-send').disabled = chatFlowIntent === 'chat_ended';
+    const ended = chatFlowIntent === 'chat_ended';
+    $('chat-input').disabled = ended;
+    $('chat-send').disabled = ended;
+    if (chatOpen && chatFlowIntent === 'unrelated') $('chat-input').focus();
   }
 }
 

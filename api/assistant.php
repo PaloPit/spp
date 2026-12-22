@@ -235,8 +235,6 @@ if ($choice === 'fresh') {
 }
 if ($choice === 'end') {
     $result = ['reply' => 'Thank you for using the Student Performance Prediction system. This chat has ended. Good luck with your studies! Select New if you need help again.', 'intent' => 'chat_ended', 'course' => null];
-} elseif ($choice === 'ask_choice') {
-    $result = ['reply' => 'Would you like to continue in a new chat? Please choose Yes or No.', 'intent' => 'unrelated', 'course' => null];
 } elseif ($choice === 'enroll' || $choice === 'skip_enroll') {
     $result = ['reply' => $choice === 'enroll' ? 'Open Enroll Course, choose the subject and class, then confirm your enrollment.' : 'No problem. You can ask about another subject or your academic performance.', 'intent' => $choice === 'enroll' ? 'enrollment_open' : 'enrollment_declined', 'course' => $last];
 }
