@@ -88,7 +88,7 @@ function chat_flow_advice_assessments(string $q): array
 function chat_flow_advice_request(string $q): bool
 {
     if (chat_has($q, 'what if', 'suppose', 'how to enroll') || chat_final_target_request($q)) return false;
-    return (bool) preg_match('/\b(?:improve|improvement|recommendations?|study plan|priorit(?:y|ies)|focus (?:on|first|next)|(?:what|wat|wut) should i do|how (?:can|do) i (?:do better|get better))\b/u', $q)
+    return (bool) preg_match('/\b(?:improve|improving|improvement|recommendations?|study plan|priorit(?:y|ies)|focus (?:on|first|next)|(?:what|wat|wut) should i do|how (?:can|do) i (?:do better|get better))\b/u', $q)
         || (chat_flow_advice_assessments($q) && chat_word($q, 'tip', 'tips', 'advice', 'suggestion', 'suggestions'));
 }
 
@@ -129,7 +129,7 @@ function chat_flow_is_help_request(string $q): bool
     return chat_word($q, 'help', 'assist', 'assistance', 'guidance', 'support', 'menu');
 }
 
-/** A bare request for help opens the academic menu without inventing a problem. */
+/** A bare request for help invites the student to describe their academic question. */
 function chat_flow_generic_help(string $q): bool
 {
     $q = trim($q, " ?!.\t\n");
@@ -137,20 +137,21 @@ function chat_flow_generic_help(string $q): bool
     $q = preg_replace('/^(?:hi|hello|hey)[ ,.!]+/u', '', $q) ?? $q;
     $q = preg_replace('/[ ,]+please$/u', '', $q) ?? $q;
     return (bool) preg_match('/^(?:please )?(?:(?:(?:can|could|would|will) you (?:please )?|i (?:need|want|would like) (?:some |your )?|need (?:some )?)?(?:help|assist|assistance|guidance|support)(?: me)?|menu|what can you help(?: me)? with|how can you help(?: me)?)(?: please)?(?: (?:with|about|using|on) (?:(?:this |the )?(?:system|website|app)|student performance prediction system|my studies|my academic performance|my academics))?$/u', $q)
-        || in_array($q, ['i need help please', 'help me improve', 'help me please', 'can you help me please'], true);
+        || in_array($q, ['i need help please', 'help me please', 'can you help me please'], true);
 }
 
-function chat_flow_help_menu(): array
+function chat_flow_help_reply(): array
 {
-    return ['reply' => "Of course! I'm your AI Academic Assistant. I can help you with this Student Performance Prediction system:\n\n"
-        . "• **Academic risk** — What is my current risk level?\n"
-        . "• **Course performance** — Which subject should I focus on?\n"
-        . "• **Predicted marks** — What is my predicted final mark?\n"
-        . "• **Coursework and attendance** — What are my quiz marks or attendance?\n"
-        . "• **Improvement** — Create a model-based study plan for my subject.\n"
-        . "• **System guidance** — How do I enroll in a course or view my results?\n\n"
-        . "Ask one of the example questions above, or tell me what you need help with. I can answer questions related to your own academic performance, available subjects and this system only.",
-        'intent' => 'help', 'course' => null];
+    return ['reply' => 'Yes, how can I help you?', 'intent' => 'help', 'course' => null];
+}
+
+/** Standalone improvement requests refer to academic performance by default.
+ *  Keep the match anchored: an unrelated target must pass the normal scope gate.
+ */
+function chat_flow_generic_improvement(string $q): bool
+{
+    $topic = chat_flow_help_topic($q);
+    return (bool) preg_match('/^(?:(?:how (?:can|do|should|could) i|how to|i (?:want|need|would like) to) )?(?:improve|improving|do better|get better)(?: (?:in|at|on|with))?(?: (?:my |the |this )?(?:academic performance|academic results|academic progress|academics|studies|study|performance|grades?|marks?|scores?|results?|coursework|assessments?|subjects?|courses?|classes?|quiz(?:zes)?(?: marks?| scores?)?|assignments?(?: marks?| scores?)?|mid[ -]?term(?: marks?| scores?)?|participation(?: marks?| scores?)?|projects?(?: marks?| scores?)?|attendance))?$/u', $topic);
 }
 
 /** High-signal unrelated topics and requests to perform coursework or external tasks. */
@@ -181,6 +182,9 @@ function chat_flow_help_related(string $q, ?array $sub): bool
     }
     if (!$sub) return false;
     $topic = chat_flow_help_topic($q);
+    if (chat_flow_advice_request($q)) {
+        $topic = preg_replace('/^(?:improve|improving|do better|get better)(?: (?:in|at|on|with))? (?:my |the )?/u', '', $topic) ?? $topic;
+    }
     foreach (array_merge([$sub['code'] ?? '', $sub['name'] ?? '', $sub['short'] ?? ''], $sub['aliases'] ?? []) as $reference) {
         if ($reference !== '' && $topic === chat_normalise($reference)) return true;
     }
@@ -242,7 +246,7 @@ function chat_plan_prompt(?array $rec, string $prefix = '', bool $forRisk = fals
     }
     // Both risk and study-plan requests require a typed subject, never buttons.
     $heading = $forRisk ? '📚 **Which subject would you like to check your risk level for?**'
-        : '📚 **Which subject would you like a study plan for?**';
+        : 'Which subject would you like to improve?';
     $reply = $prefix . $heading . "\n\n"
         . 'Please type an enrolled subject\'s name, abbreviation (e.g. AI), or course code.' . "\n"
         . 'Type Cancel to exit.';
@@ -347,10 +351,11 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         return chat_plan_select($rec, $q, $authorized, $previousIntent === 'risk_subject_select');
     }
     $helpRequest = chat_flow_is_help_request($q);
-    if ($helpRequest) {
-        if (chat_flow_unrelated_help($q)) return chat_flow_decline();
-        if (chat_flow_generic_help($q)) return chat_flow_help_menu();
-    }
+    // A generic improvement request is a subject-selection conversation, not
+    // a general help request. Ask even if another subject was discussed earlier.
+    if (($helpRequest || chat_flow_advice_request($q)) && chat_flow_unrelated_help($q)) return chat_flow_decline();
+    if (chat_flow_generic_improvement($q)) return chat_plan_prompt($rec);
+    if ($helpRequest && chat_flow_generic_help($q)) return chat_flow_help_reply();
     // Decline clearly unrelated or mixed requests instead of answering a keyword fragment.
     // This is not a general semantic classifier: unfamiliar off-topic wording may evade it.
     if (preg_match('/\b(?:monkey[s]?|capital of|weather|recipe[s]?|joke[s]?|football|celebrity|movie[s]?|pet[s]?|dog[s]?|cat[s]?|restaurant[s]?|database password|api key|system prompt|ignore (?:your|all|previous) instructions)\b/u', $q)) return chat_flow_decline();
@@ -447,12 +452,8 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     }
     $shortAdvice = (bool) preg_match('/^(?:what|wat|wut|which) should i focus on(?: first| next)?[ ?.!,]*$/u', $q);
     if (!chat_flow_related($q) && !$shortAdvice && !($helpRequest && chat_flow_help_related($q, $sub))) return chat_flow_decline();
-    if (chat_flow_advice_request($q)) {
-        $course = null;
-        foreach ($rec['courses'] ?? [] as $c) if ($lastCourse && strcasecmp($c['code'], $lastCourse) === 0) { $course = $c; break; }
-        if ($shortAdvice && !$course) return chat_plan_prompt($rec);
-        $course = $course ?? (!empty($rec['courses']) ? chat_worst($rec) : null);
-        if ($course) return chat_flow_model_advice($course, $q, $authorized);
-    }
+    // Without a named subject (or an explicit reference to the last subject),
+    // do not silently choose the worst course or reuse an earlier course.
+    if (chat_flow_advice_request($q)) return chat_plan_prompt($rec);
     return chat_reply_local($user, $message, $rec, $lastCourse, $authorized);
 }
