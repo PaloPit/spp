@@ -98,9 +98,10 @@ $priority = static fn(array $r): int => $r['risk'] === 'High Risk' ? 0
     : ($r['pendingMarks'] ? 1 : ($r['risk'] === 'Medium Risk' ? 2 : 3));
 usort($filtered, static fn(array $a, array $b): int => $priority($a) <=> $priority($b)
     ?: strcasecmp($a['name'], $b['name']) ?: strcmp($a['code'], $b['code']));
-$limit = 15;
+$limit = 20;
 $offset = max(0, (int) (is_scalar($_GET['offset'] ?? null) ? $_GET['offset'] : 0));
 $total = count($filtered);
+$offset = intdiv($offset, $limit) * $limit;
 $offset = min($offset, $total ? intdiv($total - 1, $limit) * $limit : 0);
 api_out([
     'ok' => true, 'semester' => $semester, 'currentSemester' => $currentSemester, 'semesters' => $semesters,

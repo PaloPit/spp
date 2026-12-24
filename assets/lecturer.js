@@ -93,9 +93,17 @@ function renderImportance() {
 // ============================================================
 // STUDENT SUPPORT CENTRE (api/lecturer_support.php)
 // ============================================================
-const SUPPORT = { rows: [], offset: 0, total: 0, limit: 15, seq: 0 };
+const SUPPORT = { rows: [], offset: 0, total: 0, limit: 20, seq: 0 };
 
-const searchSupportCentre = debounce(() => loadSupportCentre(0), 250);
+const runSupportSearch = debounce(() => loadSupportCentre(0), 250);
+function searchSupportCentre() {
+  // Hide controls and invalidate any older page while the search is changing.
+  ++SUPPORT.seq;
+  SUPPORT.rows = [];
+  $('support-pager').innerHTML = '';
+  $('support-table').textContent = 'Searching student support records…';
+  runSupportSearch();
+}
 function changeSupportSemester() {
   SUPPORT.rows = [];
   $('support-pager').innerHTML = '';
@@ -104,6 +112,9 @@ function changeSupportSemester() {
 }
 async function loadSupportCentre(offset = 0) {
   const seq = ++SUPPORT.seq;
+  $('support-pager').innerHTML = '';
+  $('support-table').textContent = 'Loading student support records…';
+  SUPPORT.rows = [];
   const params = new URLSearchParams({
     filter: $('support-filter').value,
     semester: $('support-semester-select').value,
@@ -115,7 +126,7 @@ async function loadSupportCentre(offset = 0) {
     SUPPORT.rows = Array.isArray(d.rows) ? d.rows : [];
     SUPPORT.offset = Number(d.offset) || 0;
     SUPPORT.total = Number(d.total) || 0;
-    SUPPORT.limit = Number(d.limit) || 15;
+    SUPPORT.limit = Number(d.limit) || 20;
     $('support-semester').textContent = d.semester;
     const semesterSelect = $('support-semester-select');
     const semesters = Array.isArray(d.semesters) ? d.semesters : [d.semester];
@@ -164,11 +175,12 @@ function renderSupportTable() {
     </table>` : emptyNote('No records match this filter. Try All students or a different search.');
   const from = SUPPORT.total ? SUPPORT.offset + 1 : 0;
   const to = Math.min(SUPPORT.total, SUPPORT.offset + SUPPORT.limit);
-  $('support-pager').innerHTML = `<span>Showing ${from}–${to} of ${SUPPORT.total} subject records</span>
+  const controls = SUPPORT.total > SUPPORT.limit ? `
     <span style="display:flex;gap:0.5rem">
       <button type="button" class="btn btn-ghost btn-sm" ${SUPPORT.offset <= 0 ? 'disabled' : ''} onclick="loadSupportCentre(${Math.max(0, SUPPORT.offset - SUPPORT.limit)})">← Previous</button>
       <button type="button" class="btn btn-ghost btn-sm" ${to >= SUPPORT.total ? 'disabled' : ''} onclick="loadSupportCentre(${SUPPORT.offset + SUPPORT.limit})">Next →</button>
-    </span>`;
+    </span>` : '';
+  $('support-pager').innerHTML = `<span>Showing ${from}–${to} of ${SUPPORT.total} subject records</span>${controls}`;
 }
 
 function openSupportMarks(id) {

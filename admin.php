@@ -73,8 +73,8 @@ $user = require_role('admin');
         <div id="admin-users-table" class="table-wrap" style="margin-top:1rem" aria-live="polite"></div>
         <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-top:1rem">
           <span id="admin-users-page" class="form-hint" style="margin-right:auto"></span>
-          <button class="btn btn-ghost btn-sm" id="admin-users-prev" onclick="loadAdminUsers(adminUsersPage-1)" disabled>← Previous</button>
-          <button class="btn btn-ghost btn-sm" id="admin-users-next" onclick="loadAdminUsers(adminUsersPage+1)" disabled>Next →</button>
+          <button class="btn btn-ghost btn-sm hidden" id="admin-users-prev" onclick="loadAdminUsers(adminUsersPage-1)" disabled>← Previous</button>
+          <button class="btn btn-ghost btn-sm hidden" id="admin-users-next" onclick="loadAdminUsers(adminUsersPage+1)" disabled>Next →</button>
         </div>
         <p class="form-hint">Suspension blocks sign-in and existing sessions; marks and enrollments are preserved. Administrator accounts are protected.</p>
       </div>

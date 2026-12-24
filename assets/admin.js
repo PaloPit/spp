@@ -123,11 +123,24 @@ function adminTable(headers, body) {
   return '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
+function resetAdminPagination(prefix) {
+  $('admin-' + prefix + '-page').textContent = '';
+  for (const dir of ['prev', 'next']) {
+    const btn = $('admin-' + prefix + '-' + dir);
+    btn.disabled = true;
+    btn.classList.add('hidden');
+  }
+}
 function adminPagination(prefix, d) {
   const end = Math.min(d.total, d.page * d.size);
+  const multiplePages = Number(d.total) > Number(d.size);
   $('admin-' + prefix + '-page').textContent = d.total ? 'Showing ' + ((d.page - 1) * d.size + 1) + '–' + end + ' of ' + d.total : 'No results';
-  $('admin-' + prefix + '-prev').disabled = d.page <= 1;
-  $('admin-' + prefix + '-next').disabled = end >= d.total;
+  const prev = $('admin-' + prefix + '-prev');
+  const next = $('admin-' + prefix + '-next');
+  prev.disabled = !multiplePages || d.page <= 1;
+  next.disabled = !multiplePages || end >= d.total;
+  prev.classList.toggle('hidden', !multiplePages);
+  next.classList.toggle('hidden', !multiplePages);
 }
 async function loadAdminOverview() {
   const wrap = $('admin-overview-metrics');
@@ -154,9 +167,7 @@ async function loadAdminUsers(page = 1) {
   const request = ++adminUsersRequest;
   const wrap = $('admin-users-table');
   wrap.textContent = 'Loading accounts…';
-  $('admin-users-prev').disabled = true;
-  $('admin-users-next').disabled = true;
-  $('admin-users-page').textContent = '';
+  resetAdminPagination('users');
   try {
     const query = new URLSearchParams({ view: 'users', page: String(page),
       q: $('admin-user-search').value.trim(), role: $('admin-user-role').value, status: $('admin-user-status').value });
@@ -223,8 +234,7 @@ function scheduleAdminSubjectSearch() {
   ++adminSubjectsRequest;
   $('admin-subjects-table').textContent = 'Searching subjects…';
   adminSubjectRows = [];
-  $('admin-subjects-prev').disabled = true;
-  $('admin-subjects-next').disabled = true;
+  resetAdminPagination('subjects');
   if (!$('admin-subject-search').value.trim()) {
     loadAdminSubjects(1);
   } else {
@@ -238,11 +248,7 @@ async function loadAdminSubjects(page = 1) {
   const wrap = $('admin-subjects-table');
   adminSubjectRows = [];
   wrap.textContent = 'Loading subjects…';
-  $('admin-subjects-prev').disabled = true;
-  $('admin-subjects-next').disabled = true;
-  $('admin-subjects-prev').classList.add('hidden');
-  $('admin-subjects-next').classList.add('hidden');
-  $('admin-subjects-page').textContent = '';
+  resetAdminPagination('subjects');
   try {
     const d = await api('admin_management.php?' + new URLSearchParams({ view:'subjects', page:String(page), q:$('admin-subject-search').value.trim() }));
     if (request !== adminSubjectsRequest) return;
@@ -260,9 +266,6 @@ async function loadAdminSubjects(page = 1) {
     }).join('');
     wrap.innerHTML = body ? adminTable(['Course Code','Course Name','Enrollments','Lecturer Classes','Action'], body) : emptyNote('No matching subjects.');
     adminPagination('subjects', d);
-    const multipage = Number(d.total) > Number(d.size);
-    $('admin-subjects-prev').classList.toggle('hidden', !multipage);
-    $('admin-subjects-next').classList.toggle('hidden', !multipage);
   } catch (e) { if (request === adminSubjectsRequest) wrap.textContent = e.message; }
 }
 
