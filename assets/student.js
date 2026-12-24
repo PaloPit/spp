@@ -109,6 +109,7 @@ function askAiAboutCourse(label) {
 let chatOpen = false;
 let chatLoaded = false;
 let chatBusy = false;
+let chatFaqOpen = false;
 let activeSessionId = null;
 let viewingPastSession = false;
 let chatFlowIntent = null;
@@ -123,6 +124,38 @@ function chatComposerLocked() {
   return !chatLoaded || viewingPastSession || chatFlowIntent === 'chat_ended' || chatRequiresChoice();
 }
 
+function chatFaqAvailable() {
+  return !chatComposerLocked() && !chatBusy
+    && !['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent);
+}
+
+function syncChatFaq() {
+  const available = chatFaqAvailable();
+  const panel = $('chat-faq');
+  const toggle = $('chat-faq-toggle');
+  const list = $('chat-suggestions');
+  if (!available || !panel || !toggle || !list) chatFaqOpen = false;
+  // Missing markup (for example, during a partial deployment) must not expose
+  // suggestions while a decision is pending or cause the chat to stop working.
+  if (!panel || !toggle || !list) {
+    if (panel) panel.classList.add('hidden');
+    if (list) list.classList.add('hidden');
+    return;
+  }
+  panel.classList.toggle('hidden', !available);
+  toggle.disabled = !available;
+  toggle.setAttribute('aria-expanded', String(available && chatFaqOpen));
+  list.classList.toggle('hidden', !available || !chatFaqOpen);
+}
+
+function toggleChatFaq(forceState) {
+  chatFaqOpen = chatFaqAvailable()
+    && (typeof forceState === 'boolean' ? forceState : !chatFaqOpen);
+  syncChatFaq();
+  const box = $('chat-messages');
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
 function syncChatComposer() {
   const input = $('chat-input');
   const locked = chatComposerLocked();
@@ -130,7 +163,7 @@ function syncChatComposer() {
   input.disabled = locked;
   input.readOnly = locked;
   $('chat-send').disabled = chatBusy || locked;
-  $('chat-suggestions').classList.toggle('hidden', locked || typingSubject);
+  syncChatFaq();
   if (chatRequiresChoice() || chatFlowIntent === 'chat_ended') input.value = '';
   input.placeholder = viewingPastSession ? 'Viewing history — return to current chat'
     : !chatLoaded ? (chatBusy ? 'Loading conversation…' : 'Reopen chat or select New')
@@ -196,6 +229,7 @@ function toggleChat(forceOpen) {
       if (input) input.focus();
     }, 60);
   } else {
+    toggleChatFaq(false);
     toggleChatHistory(false);
   }
 }
@@ -408,7 +442,13 @@ async function clearChat() {
   } catch (e) { appendBotMsg('⚠️ ' + e.message); }
 }
 
-function sendSuggestion(el) { sendChatMsg(el.textContent.trim()); }
+function sendSuggestion(el) {
+  if (!chatFaqAvailable() || !chatFaqOpen) return;
+  const msg = el.textContent.trim();
+  if (!msg) return;
+  toggleChatFaq(false);
+  return sendChatMsg(msg);
+}
 
 function sendChat() {
   const input = $('chat-input');

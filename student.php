@@ -153,12 +153,19 @@ $user = require_role('student');
   </div>
 
   <div class="chat-messages" id="chat-messages"></div>
-  <div class="chat-suggestions" id="chat-suggestions">
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">📊 My risk level?</span>
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">⚠️ What is my problematic course?</span>
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">🎯 My predicted final mark?</span>
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">🧮 What do I need on the final to pass?</span>
-    <span class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</span>
+  <div class="chat-faq hidden" id="chat-faq">
+    <button type="button" class="chat-faq-toggle" id="chat-faq-toggle" aria-expanded="false" aria-controls="chat-suggestions" onclick="toggleChatFaq()">
+      <span>FAQ / Suggested questions</span>
+      <span class="chat-faq-chevron" aria-hidden="true">▾</span>
+    </button>
+    <div class="chat-suggestions hidden" id="chat-suggestions" role="group" aria-label="Suggested questions">
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">What is my current risk level?</button>
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">What is my problematic course?</button>
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">What is my predicted final mark?</button>
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">What do I need on the final to pass?</button>
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</button>
+      <button type="button" class="suggestion-chip" onclick="sendSuggestion(this)">What can you help me with?</button>
+    </div>
   </div>
   <div class="chat-input-row">
     <input type="text" id="chat-input" placeholder="Loading conversation…" disabled onkeydown="if(event.key==='Enter')sendChat()" />

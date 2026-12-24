@@ -630,27 +630,73 @@ body::after {
   }
 }
 
-.chat-suggestions {
-  padding: 0.5rem 1rem;
+.chat-faq {
   background: #f0f3ff;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
+  padding: 0.45rem 0.75rem;
+  min-width: 0;
+}
+
+.chat-faq-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  color: var(--primary);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-faq-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+
+.chat-faq-toggle[aria-expanded="true"] .chat-faq-chevron {
+  transform: rotate(180deg);
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.4rem 0.15rem 0.15rem;
+  max-height: min(190px, 28vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .suggestion-chip {
-  padding: 0.3rem 0.7rem;
+  flex-shrink: 0;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
   background: #fff;
   border: 1px solid rgba(90, 111, 214, 0.25);
-  border-radius: 99px;
-  font-size: 0.72rem;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--primary);
+  text-align: left;
   cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.chat-faq-toggle:focus-visible,
+.suggestion-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .suggestion-chip:hover {
