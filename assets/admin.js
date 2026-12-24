@@ -214,23 +214,78 @@ async function submitAdminAccountAction() {
   }
 }
 
-let adminSubjectsPage = 1, adminSubjectsRequest = 0;
+let adminSubjectsPage = 1, adminSubjectsRequest = 0, adminSubjectRows = [], adminSubjectSearchTimer = null;
+let adminSubjectDeleting = false;
+
+function scheduleAdminSubjectSearch() {
+  clearTimeout(adminSubjectSearchTimer);
+  // Do not let a stale search result replace the next query.
+  ++adminSubjectsRequest;
+  $('admin-subjects-table').textContent = 'Searching subjects…';
+  adminSubjectRows = [];
+  $('admin-subjects-prev').disabled = true;
+  $('admin-subjects-next').disabled = true;
+  if (!$('admin-subject-search').value.trim()) {
+    loadAdminSubjects(1);
+  } else {
+    adminSubjectSearchTimer = setTimeout(() => loadAdminSubjects(1), 250);
+  }
+}
+
 async function loadAdminSubjects(page = 1) {
+  clearTimeout(adminSubjectSearchTimer);
   const request = ++adminSubjectsRequest;
   const wrap = $('admin-subjects-table');
+  adminSubjectRows = [];
   wrap.textContent = 'Loading subjects…';
   $('admin-subjects-prev').disabled = true;
   $('admin-subjects-next').disabled = true;
+  $('admin-subjects-prev').classList.add('hidden');
+  $('admin-subjects-next').classList.add('hidden');
   $('admin-subjects-page').textContent = '';
   try {
     const d = await api('admin_management.php?' + new URLSearchParams({ view:'subjects', page:String(page), q:$('admin-subject-search').value.trim() }));
     if (request !== adminSubjectsRequest) return;
     adminSubjectsPage = d.page;
-    const body = d.rows.map(r => '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.name) + '</td></tr>').join('');
-    wrap.innerHTML = body ? adminTable(['Course Code','Course Name'], body) : emptyNote('No matching subjects.');
+    adminSubjectRows = d.rows;
+    const body = d.rows.map((r, i) => {
+      const enrollments = Number(r.enrollment_count);
+      const assigned = Number(r.assigned_class_count);
+      const inUse = !Number.isFinite(enrollments) || !Number.isFinite(assigned) || enrollments > 0 || assigned > 0;
+      const action = inUse
+        ? '<button type="button" class="btn btn-danger btn-sm" disabled style="opacity:.45;cursor:not-allowed">Delete</button><span class="form-hint" style="display:block">In use</span>'
+        : '<button type="button" class="btn btn-danger btn-sm" onclick="deleteAdminSubject(' + i + ', this)">Delete</button>';
+      return '<tr><td><strong>' + esc(r.code) + '</strong></td><td>' + esc(r.name) +
+        '</td><td>' + esc(enrollments) + '</td><td>' + esc(assigned) + '</td><td>' + action + '</td></tr>';
+    }).join('');
+    wrap.innerHTML = body ? adminTable(['Course Code','Course Name','Enrollments','Lecturer Classes','Action'], body) : emptyNote('No matching subjects.');
     adminPagination('subjects', d);
+    const multipage = Number(d.total) > Number(d.size);
+    $('admin-subjects-prev').classList.toggle('hidden', !multipage);
+    $('admin-subjects-next').classList.toggle('hidden', !multipage);
   } catch (e) { if (request === adminSubjectsRequest) wrap.textContent = e.message; }
 }
+
+async function deleteAdminSubject(index, button) {
+  const subject = adminSubjectRows[index];
+  if (!subject || adminSubjectDeleting || button.disabled) return;
+  if (Number(subject.enrollment_count) !== 0 || Number(subject.assigned_class_count) !== 0) return;
+  if (!confirm('Permanently delete ' + subject.code + ' — ' + subject.name + '? This removes the unused subject from the catalogue.')) return;
+  adminSubjectDeleting = true;
+  button.disabled = true;
+  try {
+    const data = await api('admin_courses.php', { body: { action:'delete', code:subject.code, confirm:true } });
+    showAlert('admin-subject-delete-alert', 'success', '✅ ' + esc(data.message));
+    await loadAdminSubjects(adminSubjectsPage);
+  } catch (e) {
+    showAlert('admin-subject-delete-alert', 'error', '⚠️ ' + esc(e.message));
+    await loadAdminSubjects(adminSubjectsPage);
+  } finally {
+    adminSubjectDeleting = false;
+    button.disabled = false;
+  }
+}
+
 async function loadAdminActivity() {
   const wrap = $('admin-activity-table');
   wrap.textContent = 'Loading activity…';

@@ -96,7 +96,7 @@ $user = require_role('admin');
     <div class="view" id="view-add-course">
       <div class="page-header">
         <h1>📚 Subject Management</h1>
-        <p>View the shared subject catalogue and add missing subjects.</p>
+        <p>View, add and delete unused subjects in the shared catalogue.</p>
       </div>
       <div class="card">
         <div class="card-title">🆕 Course Information</div>
@@ -112,16 +112,18 @@ $user = require_role('admin');
       </div>
       <div class="card">
         <div class="card-title">Subject Catalogue</div>
+        <div class="card-subtitle" style="margin-bottom:0.75rem">Only subjects without student enrollments or lecturer assignments can be deleted.</div>
+        <div id="admin-subject-delete-alert" role="status" aria-live="polite"></div>
         <form onsubmit="event.preventDefault(); loadAdminSubjects(1);" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
           <label for="admin-subject-search" style="margin:0">Search subjects</label>
-          <input id="admin-subject-search" maxlength="100" placeholder="Course code or name" style="max-width:320px;margin:0" />
+          <input id="admin-subject-search" maxlength="100" placeholder="Course code or name" oninput="scheduleAdminSubjectSearch()" style="max-width:320px;margin:0" />
           <button type="submit" class="btn btn-ghost btn-sm">Search / Refresh</button>
         </form>
         <div id="admin-subjects-table" class="table-wrap" style="margin-top:1rem" aria-live="polite"></div>
         <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-top:1rem">
           <span id="admin-subjects-page" class="form-hint" style="margin-right:auto"></span>
-          <button class="btn btn-ghost btn-sm" id="admin-subjects-prev" onclick="loadAdminSubjects(adminSubjectsPage-1)" disabled>← Previous</button>
-          <button class="btn btn-ghost btn-sm" id="admin-subjects-next" onclick="loadAdminSubjects(adminSubjectsPage+1)" disabled>Next →</button>
+          <button class="btn btn-ghost btn-sm hidden" id="admin-subjects-prev" onclick="loadAdminSubjects(adminSubjectsPage-1)" disabled>← Previous</button>
+          <button class="btn btn-ghost btn-sm hidden" id="admin-subjects-next" onclick="loadAdminSubjects(adminSubjectsPage+1)" disabled>Next →</button>
         </div>
       </div>
     </div>

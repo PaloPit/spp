@@ -98,11 +98,18 @@ try {
     } elseif ($view === 'subjects') {
         $filter = '';
         if ($q !== '') {
-            $filter = ' WHERE code LIKE ? OR name LIKE ?';
+            // Match any class name for the code, but count all of its offerings.
+            $filter = ' WHERE EXISTS (SELECT 1 FROM courses m WHERE m.code = c.code AND (m.code LIKE ? OR m.name LIKE ?))';
             $params = array_fill(0, 2, '%' . $q . '%');
         }
-        $countSql = 'SELECT COUNT(DISTINCT code) FROM courses' . $filter;
-        $listSql = 'SELECT code, MIN(name) AS name FROM courses' . $filter . ' GROUP BY code ORDER BY code';
+        $countSql = 'SELECT COUNT(DISTINCT c.code) FROM courses c' . $filter;
+        $listSql = 'SELECT c.code, MIN(c.name) AS name,
+            COUNT(DISTINCT e.id) AS enrollment_count,
+            COUNT(DISTINCT cl.course_id) AS assigned_class_count
+            FROM courses c
+            LEFT JOIN enrollments e ON e.course_id = c.id
+            LEFT JOIN course_lecturers cl ON cl.course_id = c.id'
+            . $filter . ' GROUP BY c.code ORDER BY c.code';
     } else {
         api_error('Unknown view.', 400);
     }
