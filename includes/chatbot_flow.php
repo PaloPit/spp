@@ -4,29 +4,30 @@ declare(strict_types=1);
 
 function chat_flow_decline(): array
 {
-    return ['reply' => 'Sorry, I cannot answer this question. This is a student performance prediction system. I can answer related questions only.' . "\n\nYou can ask another academic question in this chat, start a new chat, or end the chat.", 'intent' => 'unrelated', 'course' => null];
+    return ['reply' => 'Sorry, I cannot answer this question. This is a student performance prediction system. I can answer related questions only.' . "\n\nWould you like to continue in a new chat? Please select one of the options below.", 'intent' => 'unrelated', 'course' => null];
 }
 
+/** These intents require a specific button action rather than a typed answer. */
+function chat_flow_requires_choice(?string $intent): bool
+{
+    return in_array($intent, ['unrelated', 'subject_unenrolled'], true);
+}
 
-/** State transition for the latest bot turn; no user-supplied session or course IDs. */
+function chat_flow_choice_prompt(?string $intent): string
+{
+    return $intent === 'subject_unenrolled'
+        ? 'Please select Yes, enroll or No, thanks using the buttons below.'
+        : 'Please select Yes, new chat or No, end chat using the buttons below.';
+}
+
+/** Interpret only the canonical values sent by the displayed choice buttons. */
 function chat_flow_choice(?string $intent, string $message): ?string
 {
-    $choice = trim(chat_normalise($message), " ?!.\t\n");
-    $yes = in_array($choice, ['yes', 'yes please', 'yeah', 'y', 'ya', 'continue', 'start new chat'], true);
-    $no = in_array($choice, ['no', 'no thanks', 'no thank you', 'n', 'tidak', 'tak'], true);
     if ($intent === 'chat_ended') return 'ended';
-    if ($intent === 'unrelated') {
-        if ($yes || in_array($choice, ['new chat', 'yes, new chat'], true)) return 'fresh';
-        if ($no || in_array($choice, ['end chat', 'no, end chat'], true)) return 'end';
-        // The options are optional. Route any other message through the same
-        // academic scope and safety checks as an ordinary question.
-        return null;
-    }
-    if ($intent === 'subject_unenrolled') {
-        if ($yes) return 'enroll';
-        if ($no) return 'skip_enroll';
-    }
-    return null;
+    if (!chat_flow_requires_choice($intent)) return null;
+    if (!in_array($message, ['Yes', 'No'], true)) return 'ask_choice';
+    if ($intent === 'unrelated') return $message === 'Yes' ? 'fresh' : 'end';
+    return $message === 'Yes' ? 'enroll' : 'skip_enroll';
 }
 
 function chat_flow_catalogue(): array
@@ -231,6 +232,14 @@ function chat_plan_select(?array $rec, string $q, bool $authorized, bool $forRis
 
 function chat_flow_reply(array $user, string $message, ?array $rec, ?string $lastCourse, bool $authorized, array $catalogue, ?string $previousIntent = null): array
 {
+    // The current assistant endpoint processes button actions before reaching
+    // this function. Legacy/direct text requests must not skip a pending choice.
+    if ($previousIntent === 'chat_ended') {
+        return ['reply' => 'This conversation has ended. Select New to start a fresh chat.', 'intent' => 'chat_ended', 'course' => null];
+    }
+    if (chat_flow_requires_choice($previousIntent)) {
+        return ['reply' => chat_flow_choice_prompt($previousIntent), 'intent' => $previousIntent, 'course' => $lastCourse];
+    }
     $q = chat_normalise($message);
     $q = trim(preg_replace('/^[^\p{L}\p{N}]+/u', '', $q) ?? $q);
     // Safety support is kept local and takes precedence over topic rejection.

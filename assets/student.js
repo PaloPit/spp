@@ -114,37 +114,53 @@ let viewingPastSession = false;
 let chatFlowIntent = null;
 let chatFlowChoices = [];
 
+// Both decision prompts and ended chats must remain read-only.
+function chatRequiresChoice(intent = chatFlowIntent) {
+  return ['unrelated', 'subject_unenrolled'].includes(intent);
+}
+
+function chatComposerLocked() {
+  return !chatLoaded || viewingPastSession || chatFlowIntent === 'chat_ended' || chatRequiresChoice();
+}
+
+function syncChatComposer() {
+  const input = $('chat-input');
+  const locked = chatComposerLocked();
+  const typingSubject = ['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent);
+  input.disabled = locked;
+  input.readOnly = locked;
+  $('chat-send').disabled = chatBusy || locked;
+  $('chat-suggestions').classList.toggle('hidden', locked || typingSubject);
+  if (chatRequiresChoice() || chatFlowIntent === 'chat_ended') input.value = '';
+  input.placeholder = viewingPastSession ? 'Viewing history — return to current chat'
+    : !chatLoaded ? (chatBusy ? 'Loading conversation…' : 'Reopen chat or select New')
+    : chatFlowIntent === 'chat_ended' ? 'Select New to start a fresh chat'
+    : chatFlowIntent === 'unrelated' ? 'Choose Yes, new chat or No, end chat'
+    : chatFlowIntent === 'subject_unenrolled' ? 'Choose Yes, enroll or No, thanks'
+    : typingSubject ? 'Type subject name, abbreviation or code…'
+    : 'Ask in English about your courses or marks…';
+}
+
 function setChatFlow(intent, choices = []) {
   chatFlowIntent = intent || null;
   chatFlowChoices = Array.isArray(choices) ? choices : [];
   $('chat-flow-actions')?.remove();
-  const ended = chatFlowIntent === 'chat_ended';
-  const input = $('chat-input');
-  // Only an explicitly ended chat disables the composer.
-  input.disabled = ended;
-  input.readOnly = false;
-  $('chat-send').disabled = chatBusy || ended;
+  syncChatComposer();
   const typingSubject = ['model_plan_select', 'risk_subject_select'].includes(chatFlowIntent);
-  $('chat-suggestions').classList.toggle('hidden', typingSubject);
-  input.placeholder = ended ? 'Select New to start a fresh chat'
-    : typingSubject ? 'Type subject name, abbreviation or code…'
-    : chatFlowIntent === 'unrelated' ? 'Ask another academic question…'
-    : 'Ask about your courses, marks, attendance, predictions…';
-  if (typingSubject) {
-    if (chatOpen) $('chat-input').focus();
-    return; // No subject or Cancel buttons while waiting for a typed subject.
+  if (typingSubject && chatOpen && !chatComposerLocked()) {
+    $('chat-input').focus();
   }
-  if (!['unrelated', 'subject_unenrolled'].includes(chatFlowIntent)) return;
+  if (!chatLoaded || viewingPastSession || !chatRequiresChoice()) return;
   const actions = document.createElement('div');
   actions.id = 'chat-flow-actions';
   actions.style.cssText = 'display:flex;gap:0.5rem;padding:0.5rem 1rem;flex-wrap:wrap';
   const options = chatFlowIntent === 'unrelated'
-    ? [['New chat','Yes'], ['End chat','No']]
+    ? [['Yes, new chat','Yes'], ['No, end chat','No']]
     : [['Yes, enroll','Yes'], ['No, thanks','No']];
   for (const [label, value] of options) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn btn-primary btn-sm'; btn.textContent = label;
-    btn.onclick = () => sendChatMsg(value);
+    btn.onclick = () => sendChatMsg(value, true);
     actions.appendChild(btn);
   }
   $('chat-messages').appendChild(actions);
@@ -185,10 +201,14 @@ function toggleChat(forceOpen) {
 }
 
 async function loadChat() {
+  if (chatBusy) return;
+  chatBusy = true;
+  chatLoaded = false;
+  viewingPastSession = false;
+  setChatFlow(null);
   const box = $('chat-messages');
   box.innerHTML = '';
   hideSessionBanner();
-  viewingPastSession = false;
   const typingId = appendTyping();
   try {
     const d = await api('assistant.php');
@@ -200,6 +220,9 @@ async function loadChat() {
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
+  } finally {
+    chatBusy = false;
+    syncChatComposer();
   }
 }
 
@@ -291,12 +314,13 @@ async function deleteAllChatHistory() {
 
 async function viewPastSession(sessionId, title) {
   if (chatBusy) return;
+  chatBusy = true;
+  viewingPastSession = true;
   setChatFlow(null);
   toggleChatHistory(false);
   const box = $('chat-messages');
   box.innerHTML = '';
   showSessionBanner(`Viewing past conversation: "${title}"`);
-  viewingPastSession = true;
   activeSessionId = sessionId;
   const typingId = appendTyping();
   try {
@@ -306,17 +330,22 @@ async function viewPastSession(sessionId, title) {
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
+  } finally {
+    chatBusy = false;
+    syncChatComposer();
   }
 }
 
 async function startNewChat() {
   if (chatBusy) return;
+  chatBusy = true;
+  chatLoaded = false;
+  viewingPastSession = false;
   setChatFlow(null);
   toggleChatHistory(false);
   const box = $('chat-messages');
   box.innerHTML = '';
   hideSessionBanner();
-  viewingPastSession = false;
   const typingId = appendTyping();
   try {
     const d = await api('assistant.php', { body: { action: 'new_chat' } });
@@ -332,13 +361,15 @@ async function startNewChat() {
   } catch (e) {
     removeTyping(typingId);
     appendBotMsg('⚠️ ' + e.message);
+  } finally {
+    chatBusy = false;
+    syncChatComposer();
   }
 }
 
 function returnToCurrentChat() {
-  hideSessionBanner();
-  viewingPastSession = false;
-  loadChat();
+  if (chatBusy) return;
+  return loadChat();
 }
 
 function showSessionBanner(text) {
@@ -389,24 +420,23 @@ function sendChat() {
   sendChatMsg(msg);
 }
 
-async function sendChatMsg(msg) {
-  if (chatBusy || (chatFlowIntent === 'chat_ended' && !viewingPastSession)) return;
-  // If user sends a message while reviewing an archived past session, resume current chat
-  if (viewingPastSession) {
-    hideSessionBanner();
-    viewingPastSession = false;
-    await loadChat();
-  }
-  if (!chatLoaded) await loadChat();
-  if (chatFlowIntent === 'chat_ended') return;
+async function sendChatMsg(msg, fromFlowButton = false) {
+  if (chatBusy || !chatLoaded || viewingPastSession || chatFlowIntent === 'chat_ended') return;
+  const pending = chatRequiresChoice();
+  const isChoice = fromFlowButton && ['Yes', 'No'].includes(msg);
+  // Typed messages, keyboard submission and suggested questions cannot bypass the prompt.
+  if ((pending && !isChoice) || (!pending && fromFlowButton)) return;
+  const body = isChoice
+    ? { action: 'flow_choice', message: msg, expected_intent: chatFlowIntent }
+    : { message: msg };
   chatBusy = true;
   $('chat-flow-actions')?.remove();
-  $('chat-send').disabled = true;
+  syncChatComposer();
   appendUserMsg(msg);
   const typingId = appendTyping();
   const started = Date.now();
   try {
-    const d = await api('assistant.php', { body: { message: msg } });
+    const d = await api('assistant.php', { body });
     const wait = 450 - (Date.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     removeTyping(typingId);
@@ -428,14 +458,17 @@ async function sendChatMsg(msg) {
     setChatFlow(chatFlowIntent, chatFlowChoices);
   } finally {
     chatBusy = false;
-    const ended = chatFlowIntent === 'chat_ended';
-    $('chat-input').disabled = ended;
-    $('chat-send').disabled = ended;
-    if (chatOpen && chatFlowIntent === 'unrelated') $('chat-input').focus();
+    syncChatComposer();
+    if (chatOpen && !chatComposerLocked()) $('chat-input').focus();
   }
 }
 
 function appendBotMsg(text) {
+  // Display previously saved refusal messages using the mandatory-choice wording.
+  text = String(text ?? '').replace(
+    'You can ask another academic question in this chat, start a new chat, or end the chat.',
+    'Would you like to continue in a new chat? Please select one of the options below.'
+  );
   const msgs = $('chat-messages');
   const div = document.createElement('div');
   div.className = 'msg msg-bot';

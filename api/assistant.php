@@ -243,6 +243,18 @@ $choice = chat_flow_choice($previousIntent, $message);
 if ($choice === 'ended') {
     api_out(['ok' => true, 'reply' => 'This conversation has ended. Select New to start a fresh chat.', 'intent' => 'chat_ended', 'session_id' => $currentSessionId]);
 }
+// Never interpret a free-text Yes/No, a suggested question, or a stale button
+// as a decision. Only the explicit action for the current pending intent is allowed.
+$pendingChoice = chat_flow_requires_choice($previousIntent);
+if ($pendingChoice && ($action !== 'flow_choice' || ($body['expected_intent'] ?? null) !== $previousIntent || $choice === 'ask_choice')) {
+    api_out(['ok' => true, 'reply' => chat_flow_choice_prompt($previousIntent), 'intent' => $previousIntent,
+        'choices' => [], 'session_id' => $currentSessionId]);
+}
+if (!$pendingChoice && $action === 'flow_choice') {
+    $retryIntent = in_array($previousIntent, ['model_plan_select', 'risk_subject_select'], true) ? $previousIntent : 'choice_expired';
+    api_out(['ok' => true, 'reply' => 'This choice is no longer active. Please continue with the current conversation.',
+        'intent' => $retryIntent, 'choices' => [], 'session_id' => $currentSessionId]);
+}
 if ($choice === 'fresh') {
     chat_store($uid, 'user', $message, null, null, $currentSessionId);
     chat_store($uid, 'bot', 'Starting a fresh conversation. Your previous chat remains in History.', 'chat_ended', null, $currentSessionId);

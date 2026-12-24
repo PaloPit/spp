@@ -161,8 +161,8 @@ $user = require_role('student');
     <span class="suggestion-chip" onclick="sendSuggestion(this)">Model-based study plan</span>
   </div>
   <div class="chat-input-row">
-    <input type="text" id="chat-input" placeholder="Ask about your courses, marks, attendance, predictions…" onkeydown="if(event.key==='Enter')sendChat()" />
-    <button id="chat-send" onclick="sendChat()">➤</button>
+    <input type="text" id="chat-input" placeholder="Loading conversation…" disabled onkeydown="if(event.key==='Enter')sendChat()" />
+    <button id="chat-send" onclick="sendChat()" disabled>➤</button>
   </div>
 </div>
 

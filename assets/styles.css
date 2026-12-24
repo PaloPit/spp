@@ -701,8 +701,19 @@ body::after {
   transition: transform 0.15s;
 }
 
-#chat-send:hover {
+#chat-send:not(:disabled):hover {
   transform: scale(1.1);
+}
+
+#chat-input:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+#chat-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* AUTH */
