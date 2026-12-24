@@ -18,6 +18,7 @@ require_once __DIR__ . '/subject_tips.php';
 require_once __DIR__ . '/chatbot_faq.php';
 require_once __DIR__ . '/chatbot_context.php';
 require_once __DIR__ . '/chatbot_flow.php';
+require_once __DIR__ . '/chatbot_language.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];
@@ -464,16 +465,20 @@ function chat_greeting(array $user, ?array $rec): string
     } else {
         $g .= "You haven't enrolled in a course yet. Use **Enroll Course** in the menu. I can still answer questions about available subjects and this system.";
     }
-    return $g;
+    return $g . "\n\nPlease ask your questions in English.";
 }
 
 // ---------------------------------------------------------------- main entry
 /**
  * @param array|null $rec the student's own record from rec_build() (null = no marks yet)
  */
-function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false, ?string $previousIntent = null): array
+function chat_reply(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false, ?string $previousIntent = null, ?array $catalogue = null): array
 {
-    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, chat_flow_catalogue(), $previousIntent);
+    $catalogue ??= chat_flow_catalogue();
+    if (!chat_language_is_english($message, $catalogue)) {
+        return chat_language_decline();
+    }
+    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, $catalogue, $previousIntent);
 }
 
 function chat_reply_local(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array

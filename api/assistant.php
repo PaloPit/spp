@@ -52,7 +52,7 @@ function chat_store(int $uid, string $sender, string $content, ?string $intent =
 // Conversation controls are based on the authenticated student's latest bot reply.
 function chat_latest_bot(int $uid, string $sid): array
 {
-    $st = db()->prepare("SELECT intent, course_code FROM chat_messages WHERE user_id = ? AND session_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
+    $st = db()->prepare("SELECT intent, course_code FROM chat_messages WHERE user_id = ? AND session_id = ? AND sender = 'bot' AND (intent IS NULL OR intent <> 'language_rejected') ORDER BY id DESC LIMIT 1");
     $st->execute([$uid, $sid]);
     return $st->fetch() ?: [];
 }
@@ -224,6 +224,21 @@ if ((int) $st->fetchColumn() >= 20) {
 $previous = chat_latest_bot($uid, $currentSessionId);
 $last = $previous['course_code'] ?? null;
 $previousIntent = $previous['intent'] ?? null;
+// Keep the conversation state and prior subject intact when the student needs
+// to rephrase a question. Check before Yes/No handling or external model calls.
+$catalogue = chat_flow_catalogue();
+if ($previousIntent !== 'chat_ended' && !chat_language_is_english($message, $catalogue)) {
+    $result = chat_language_decline();
+    chat_store($uid, 'user', $message, null, null, $currentSessionId);
+    chat_store($uid, 'bot', $result['reply'], $result['intent'], null, $currentSessionId);
+    api_out([
+        'ok' => true,
+        'reply' => $result['reply'],
+        'intent' => chat_language_retry_intent($previousIntent),
+        'choices' => [],
+        'session_id' => $currentSessionId,
+    ]);
+}
 $choice = chat_flow_choice($previousIntent, $message);
 if ($choice === 'ended') {
     api_out(['ok' => true, 'reply' => 'This conversation has ended. Select New to start a fresh chat.', 'intent' => 'chat_ended', 'session_id' => $currentSessionId]);
@@ -244,7 +259,7 @@ if ($choice === 'end') {
 $llmConfig = $GLOBALS['SPP_CONFIG']['chatbot_llm'] ?? [];
 $academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
     && ($llmConfig['academic_context_automatic_authorized'] ?? false) === true;
-$result = $result ?? chat_reply($user, $message, chat_record($user), $last, $academicAuthorized, $previousIntent);
+$result = $result ?? chat_reply($user, $message, chat_record($user), $last, $academicAuthorized, $previousIntent, $catalogue);
 chat_store($uid, 'user', $message, null, null, $currentSessionId);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course'], $currentSessionId);
 

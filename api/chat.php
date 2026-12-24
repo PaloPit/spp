@@ -62,7 +62,7 @@ if ((int) $st->fetchColumn() >= 20) {
 }
 
 // the course the bot talked about last, so follow-ups ("and its attendance?") stay on the same course
-$st = db()->prepare("SELECT course_code, intent FROM chat_messages WHERE user_id = ? AND sender = 'bot' ORDER BY id DESC LIMIT 1");
+$st = db()->prepare("SELECT course_code, intent FROM chat_messages WHERE user_id = ? AND sender = 'bot' AND (intent IS NULL OR intent <> 'language_rejected') ORDER BY id DESC LIMIT 1");
 $st->execute([$uid]);
 $previous = $st->fetch() ?: [];
 $last = $previous['course_code'] ?? null;
