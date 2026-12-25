@@ -14,7 +14,7 @@
     "also": [
       "user roles"
     ],
-    "answer": "There are three roles: students, lecturers and academic advisors."
+    "answer": "There are four roles: students, lecturers, academic advisors and administrators."
   },
   {
     "question": "What can a student do?",

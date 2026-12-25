@@ -19,6 +19,7 @@ require_once __DIR__ . '/chatbot_faq.php';
 require_once __DIR__ . '/chatbot_context.php';
 require_once __DIR__ . '/chatbot_flow.php';
 require_once __DIR__ . '/chatbot_language.php';
+require_once __DIR__ . '/chatbot_ollama.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];
@@ -575,9 +576,9 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
         return chat_model_plan_reply($model, $planCourse ?? $co, $academicAuthorized);
     }
 
-    // your own questions and answers (includes/faq.json), no AI
+    // Matched static FAQ; Ollama may explain only those fixed facts.
     if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) {
-        return $out($faq, 'faq');
+        return chat_ollama_faq_reply($faq);
     }
 
     // Handle common multi-part questions before the single-intent branches.

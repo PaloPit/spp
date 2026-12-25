@@ -408,11 +408,11 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     }
     // Known project facts take priority over ambiguous aliases such as "AI".
     if (!$sub || preg_match('/\b(?:this system|this website|prediction model|model accuracy|random forest|ridge regression|ai academic assistant|student performance prediction)\b/u', $q)) {
-        if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) return ['reply' => $faq, 'intent' => 'faq', 'course' => null];
+        if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) return chat_ollama_faq_reply($faq);
         if (preg_match('/\b(?:this system|this website|prediction model|model accuracy|ai academic assistant|student performance prediction|random forest|ridge regression)\b/u', $q)) $sub = null;
     }
     if (preg_match('/\b(?:who benefits|who can use|who is this (?:system|website) for)\b/u', $q) && chat_has($q, 'system', 'website', 'project')) {
-        return ['reply' => 'Students, lecturers and academic advisors can use this system. Students receive risk reports and recommendations; lecturers enter marks and review predictions; advisors monitor their advisees.', 'intent' => 'faq', 'course' => null];
+        return chat_ollama_faq_reply('Students receive risk reports and recommendations; lecturers enter marks and review predictions; advisors monitor their advisees; administrators manage accounts and subjects.');
     }
     // Follow up on a previously named course only with explicit academic intent.
     if (!$sub && $lastCourse && chat_flow_related($q) && preg_match('/\b(?:this|that|its|it)\b/u', $q)) {

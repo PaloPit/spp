@@ -70,11 +70,18 @@ function chat_model_plan_reply(RiskModel $model, array $course, bool $academicAu
     if (!$plan['priorities']) {
         $reply .= "💡 I could not find a clear improvement target from the scores I checked. Ask your lecturer what you can work on next.\n\n";
     }
-    // Only the supplementary explanation is external. The plan is always produced locally.
-    if ($academicAuthorized && !empty($plan['priorities'])) {
-        $explanation = chat_llm_model_explanation(chat_model_context($plan));
+    // Every prediction and target above remains local. Ollama gets only the
+    // allowlisted assessment names and generic tips, if explicitly enabled.
+    if (!empty($plan['priorities'])) {
+        $explanation = null;
+        if (chat_ollama_selected()) {
+            $explanation = chat_ollama_study_advice(array_column($plan['priorities'], 'key'));
+        } elseif ($academicAuthorized) {
+            $explanation = chat_llm_model_explanation(chat_model_context($plan));
+        }
         if ($explanation !== null) {
-            $reply = rtrim($reply) . "\n\n🤖 **A little advice:** " . $explanation;
+            $label = chat_ollama_selected() ? 'Ollama Cloud study advice' : 'A little advice';
+            $reply = rtrim($reply) . "\n\n🤖 **" . $label . ":** " . $explanation;
             return ['reply' => $reply, 'intent' => 'model_plan_llm', 'course' => $course['code']];
         }
     }
