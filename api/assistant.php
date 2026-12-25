@@ -280,5 +280,9 @@ api_out([
     'reply'      => $result['reply'],
     'intent'     => $result['intent'],
     'choices'    => $result['choices'] ?? [],
+    // Diagnostics only; never change the conversation intent used by the UI.
+    'llm_routed' => ($result['llm_routed'] ?? false) === true,
+    'llm_generated' => ($result['llm_generated'] ?? false) === true
+        || (chat_ollama_selected() && in_array($result['intent'], ['faq_llm', 'model_plan_llm'], true)),
     'session_id' => $currentSessionId,
 ]);

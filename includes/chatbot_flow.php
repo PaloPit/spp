@@ -366,7 +366,7 @@ function chat_plan_select(?array $rec, string $q, bool $authorized, bool $forRis
     return chat_model_plan_reply(RiskModel::active(), $course, $authorized);
 }
 
-function chat_flow_reply(array $user, string $message, ?array $rec, ?string $lastCourse, bool $authorized, array $catalogue, ?string $previousIntent = null): array
+function chat_flow_reply(array $user, string $message, ?array $rec, ?string $lastCourse, bool $authorized, array $catalogue, ?string $previousIntent = null, bool $allowLlmRouting = true): array
 {
     // The current assistant endpoint processes button actions before reaching
     // this function. Legacy/direct text requests must not skip a pending choice.
@@ -463,6 +463,16 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     // Follow up on a previously named course only with explicit academic intent.
     if (!$sub && $lastCourse && chat_flow_related($q) && preg_match('/\b(?:this|that|its|it)\b/u', $q)) {
         $sub = chat_flow_subject(strtolower($lastCourse), $catalogue);
+    }
+    // Exact controls, English validation, scope, FAQ and subject resolution take
+    // precedence. Eligible academic paraphrases may use Ollama's semantic route.
+    // Preserve multi/assessment-specific advice and exact what-if calculations.
+    if ($allowLlmRouting && !(chat_flow_advice_request($q) && chat_flow_advice_assessments($q))) {
+        $route = chat_llm_classify($q, $sub, $catalogue);
+        if ($route !== null) {
+            $routed = chat_llm_dispatch($route, $user, $rec, $sub, $authorized, $catalogue);
+            if ($routed !== null) return $routed;
+        }
     }
     if ($sub) {
         $semester = (string) ($GLOBALS['SPP_CONFIG']['default_semester'] ?? '2026/1');

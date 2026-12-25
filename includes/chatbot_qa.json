@@ -1,0 +1,102 @@
+[
+  {
+    "question": "What is Natural Language Processing (NLP)?",
+    "answer": "Natural Language Processing (NLP) is a subfield of artificial intelligence focused on enabling computers to understand, interpret, and generate human language across tasks such as text classification, translation, summarization, and question answering.",
+    "follow_up": "Would you like to know how text is prepared for NLP using tokenization and stemming?"
+  },
+  {
+    "question": "What is tokenization in NLP?",
+    "answer": "Tokenization is the process of splitting raw text into smaller units called tokens—such as words, subwords, or punctuation marks—so a language model or NLP pipeline can process them numerically.",
+    "follow_up": "Want to compare word tokenization with subword tokenization used by LLMs?"
+  },
+  {
+    "question": "What is the difference between stemming and lemmatization?",
+    "answer": "Stemming chops off word endings using simple rules and can produce non-words (e.g. 'studies' -> 'studi'), whereas lemmatization uses vocabulary and grammar to return a valid dictionary base form called a lemma (e.g. 'studies' -> 'study', 'better' -> 'good').",
+    "follow_up": "Do you want to know when stemming is preferred over lemmatization?"
+  },
+  {
+    "question": "What are stop words and why are they removed?",
+    "answer": "Stop words are very common words such as 'the', 'is', 'in', and 'and' that carry little topic-specific meaning. In classical NLP (like Bag-of-Words or TF-IDF), removing them shrinks feature size and reduces noise, though modern LLMs usually keep them for full context.",
+    "follow_up": "Would you like an example of when removing stop words hurts meaning?"
+  },
+  {
+    "question": "What is a word embedding?",
+    "answer": "A word embedding is a dense vector of real numbers that represents a word in continuous space so words with similar meanings or contexts sit close together (for example, 'king' near 'queen').",
+    "follow_up": "Want to compare static embeddings like Word2Vec with contextual embeddings in BERT?"
+  },
+  {
+    "question": "What is the difference between Word2Vec and GloVe?",
+    "answer": "Word2Vec learns word vectors by predicting nearby context words in local sliding windows (CBOW or Skip-gram), while GloVe builds a global word-to-word co-occurrence matrix across the whole corpus and factorizes it.",
+    "follow_up": "Would you like to know how Skip-gram differs from CBOW in Word2Vec?"
+  },
+  {
+    "question": "What is Named Entity Recognition (NER)?",
+    "answer": "Named Entity Recognition (NER) locates and classifies named items in text into categories such as person names, organizations, locations, dates, and monetary values.",
+    "follow_up": "Want to see how NER is used in information extraction or search?"
+  },
+  {
+    "question": "What is part-of-speech (POS) tagging?",
+    "answer": "Part-of-speech (POS) tagging assigns a grammatical label—such as noun, verb, adjective, or determiner—to each word in a sentence based on both the word and its surrounding context.",
+    "follow_up": "Would you like to see how POS tags help in syntax analysis and parsing?"
+  },
+  {
+    "question": "What is sentiment analysis?",
+    "answer": "Sentiment analysis classifies the emotional tone or opinion expressed in text—typically as positive, negative, or neutral—and is widely used for product reviews, surveys, and social media monitoring.",
+    "follow_up": "Want to know why sarcasm makes sentiment analysis challenging?"
+  },
+  {
+    "question": "What is a Large Language Model (LLM)?",
+    "answer": "A Large Language Model (LLM) is a deep neural network—typically built on the Transformer architecture with billions of parameters—pretrained on massive text corpora to understand context and generate human-like text across many tasks.",
+    "follow_up": "Would you like to learn how self-attention helps Transformers capture long-range context?"
+  },
+  {
+    "question": "What is the Transformer architecture?",
+    "answer": "The Transformer is a neural network architecture introduced in 2017 that replaces sequential recurrence with self-attention, letting the model process all tokens in parallel and weigh relationships between any words in a sequence.",
+    "follow_up": "Want to compare encoder-only (BERT) and decoder-only (GPT) Transformers?"
+  },
+  {
+    "question": "What is the self-attention mechanism?",
+    "answer": "Self-attention lets each token in a sequence look at every other token and compute attention weights (via Query, Key, and Value vectors) to decide which words are most relevant to understanding its meaning in context.",
+    "follow_up": "Would you like to know why multi-head attention uses several heads in parallel?"
+  },
+  {
+    "question": "What is the difference between BERT and GPT?",
+    "answer": "BERT is an encoder-only Transformer trained bidirectionally (masked language modeling) for understanding tasks like classification and NER, while GPT is a decoder-only Transformer trained autoregressively (predicting the next token) for text generation.",
+    "follow_up": "Want to know where encoder-decoder models like T5 fit in?"
+  },
+  {
+    "question": "What is a context window in an LLM?",
+    "answer": "A context window is the maximum number of tokens (prompt plus generated output) an LLM can attend to in a single request. Anything beyond that limit is truncated or forgotten.",
+    "follow_up": "Would you like to know how RAG helps when documents exceed the context window?"
+  },
+  {
+    "question": "What is prompt engineering?",
+    "answer": "Prompt engineering is the practice of crafting clear instructions, context, few-shot examples, and reasoning cues (like Chain-of-Thought) to guide an LLM toward accurate, structured answers without changing its weights (in-context learning).",
+    "follow_up": "Want to compare zero-shot, few-shot, and Chain-of-Thought prompting?"
+  },
+  {
+    "question": "What is hallucination in LLMs?",
+    "answer": "Hallucination occurs when an LLM generates confident, fluent-sounding statements that are factually false, fabricated, or unsupported by the given context because it predicts plausible token sequences rather than verifying facts.",
+    "follow_up": "Would you like to know how RAG and grounding reduce hallucinations?"
+  },
+  {
+    "question": "What is fine-tuning of a language model?",
+    "answer": "Fine-tuning continues training a pretrained language model on a smaller, task-specific or domain-specific dataset using gradient descent so its weights adapt to specialized styles, formats, or instructions.",
+    "follow_up": "Want to compare fine-tuning with in-context learning and RAG?"
+  },
+  {
+    "question": "What is Retrieval-Augmented Generation (RAG)?",
+    "answer": "Retrieval-Augmented Generation (RAG) retrieves relevant passages from an external knowledge base or document store at query time and injects them into the prompt so the LLM answers using up-to-date, verifiable facts.",
+    "follow_up": "Would you like to know when RAG is a better choice than fine-tuning?"
+  },
+  {
+    "question": "What does the temperature parameter do in text generation?",
+    "answer": "Temperature scales the next-token probability distribution before sampling: low values (e.g. 0.0–0.3) make outputs focused and deterministic, while higher values (e.g. 0.7–1.0+) increase randomness and creativity.",
+    "follow_up": "Want to know what temperature works best for factual Q&A vs creative writing?"
+  },
+  {
+    "question": "What is structured output in LLMs?",
+    "answer": "Structured output constrains an LLM to reply in a strict machine-readable format—such as JSON matching a schema—so applications can reliably parse fields like answer, confidence, or categories.",
+    "follow_up": "Would you like to see how JSON schemas prevent parsing errors in chatbots?"
+  }
+]

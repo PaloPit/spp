@@ -1,9 +1,9 @@
 <?php
 /**
- * AI Academic Assistant - server-side, rule-based, runs entirely on this server.
+ * AI Academic Assistant - local academic logic with optional Ollama Cloud routing.
  *
  * Exact academic results come from the logged-in student's record and RiskModel.
- * Optional external LLM explains an allowlisted model plan only with server-side authorization.
+ * Optional Ollama Cloud routes restricted academic questions and explains approved facts or study tips.
  *
  *   chat_reply($user, $message, $rec, $lastCourseCode) -> ['reply' => string, 'intent' => string, 'course' => ?string]
  *   chat_greeting($user, $rec)                         -> string
@@ -20,6 +20,7 @@ require_once __DIR__ . '/chatbot_context.php';
 require_once __DIR__ . '/chatbot_flow.php';
 require_once __DIR__ . '/chatbot_language.php';
 require_once __DIR__ . '/chatbot_ollama.php';
+require_once __DIR__ . '/chatbot_intent_llm.php';
 
 const CHAT_KEYS = ['midterm', 'assignments', 'quizzes', 'participation', 'projects'];
 const CHAT_LABELS = ['midterm' => 'Midterm', 'assignments' => 'Assignments', 'quizzes' => 'Quizzes', 'participation' => 'Participation', 'projects' => 'Projects'];

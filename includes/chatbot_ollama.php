@@ -64,7 +64,7 @@ function chat_ollama_validate_text($text): ?string
 }
 
 /** Private transport; callers construct only fixed, approved context. No tool calls. */
-function chat_ollama_request(string $system, string $context): ?string
+function chat_ollama_request_raw(string $system, string $context): ?string
 {
     $cfg = chat_ollama_config();
     if ($cfg === null || !function_exists('curl_init') || !chat_ollama_reserve_request()) return null;
@@ -114,13 +114,20 @@ function chat_ollama_request(string $system, string $context): ?string
             return null;
         }
         // Ollama's native API returns message.content; thinking text is never shown.
-        return chat_ollama_validate_text($data['message']['content'] ?? null);
+        $text = $data['message']['content'] ?? null;
+        return is_string($text) && strlen($text) <= 2000 ? trim($text) : null;
     } catch (Throwable $e) {
         chat_ollama_failure();
         return null;
     } finally {
         if ($ch !== null && $ch !== false) curl_close($ch);
     }
+}
+
+/** Existing FAQ/study explanations keep their strict plain-English validation. */
+function chat_ollama_request(string $system, string $context): ?string
+{
+    return chat_ollama_validate_text(chat_ollama_request_raw($system, $context));
 }
 
 /** Only a matched, fixed project FAQ answer is supplied, never the student's question. */

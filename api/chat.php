@@ -74,4 +74,7 @@ $academicAuthorized = ($llmConfig['academic_context_enabled'] ?? false) === true
 $result = chat_reply($user, $message, chat_record($user), $last, $academicAuthorized, $previous['intent'] ?? null);
 chat_store($uid, 'user', $message);
 chat_store($uid, 'bot', $result['reply'], $result['intent'], $result['course']);
-api_out(['ok' => true, 'reply' => $result['reply'], 'intent' => $result['intent'], 'choices' => $result['choices'] ?? []]);
+api_out(['ok' => true, 'reply' => $result['reply'], 'intent' => $result['intent'], 'choices' => $result['choices'] ?? [],
+    'llm_routed' => ($result['llm_routed'] ?? false) === true,
+    'llm_generated' => ($result['llm_generated'] ?? false) === true
+        || (chat_ollama_selected() && in_array($result['intent'], ['faq_llm', 'model_plan_llm'], true))]);
