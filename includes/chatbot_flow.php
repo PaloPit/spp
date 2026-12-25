@@ -145,6 +145,44 @@ function chat_flow_help_reply(): array
     return ['reply' => 'Yes, how can I help you?', 'intent' => 'help', 'course' => null];
 }
 
+/** Allow brief, English social exchanges without triggering an academic calculation.
+ *  Every match is anchored to the whole message, not a greeting keyword.
+ */
+function chat_flow_smalltalk(string $q, ?string $lastCourse = null): ?array
+{
+    $q = trim(preg_replace('/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/u', '', $q) ?? $q);
+    $q = trim(preg_replace('/[\s,.!?;:]+/u', ' ', $q) ?? $q);
+    $reply = null;
+    $intent = 'greeting';
+    $invite = 'How can I help you with your studies today?';
+
+    if (preg_match('/^(?:hi|hii|hello|hey|heyy|hye)(?: (?:there|assistant|bot|chatbot|ai))?$/u', $q)) {
+        $reply = 'Hello! 👋 ' . $invite;
+    } elseif (preg_match('/^(?:good )?(morning|afternoon|evening)(?: (?:there|assistant|bot|chatbot|ai))?$/u', $q, $m)) {
+        $reply = 'Good ' . $m[1] . '! 😊 ' . $invite;
+    } elseif (preg_match("/^(?:(?:hi|hii|hello|hey|heyy|hye|good morning|good afternoon|good evening)(?: (?:there|assistant|bot|chatbot|ai))? )?(?:how are you(?: doing| today)?|how's it going|how is it going|how do you do|what's up|are you (?:okay|ok|fine|well|there|ready|online)|are you available)$/u", $q)) {
+        $reply = "I'm here and ready to help! 😊 " . $invite;
+        $intent = 'smalltalk';
+    } elseif (preg_match('/^(?:nice to meet you|nice to meet you too|pleased to meet you)$/u', $q)) {
+        $reply = 'Nice to meet you too! 😊 ' . $invite;
+        $intent = 'smalltalk';
+    } elseif (preg_match('/^(?:(?:thanks|thank you)(?: so much| very much| a lot)?(?: for (?:your help|helping me|the help|the advice|the information))?|many thanks|tq)(?: (?:assistant|bot|chatbot|ai))?$/u', $q)) {
+        $reply = "You're welcome! 😊 Let me know if you need any more academic help.";
+        $intent = 'thanks';
+    } elseif (preg_match('/^(?:bye|goodbye|bye bye|see you|see you later|see you soon|good night|have a nice day|have a good day)(?: (?:assistant|bot|chatbot|ai))?$/u', $q)) {
+        $reply = 'Goodbye! 👋 Good luck with your studies. Come back whenever you need help.';
+        if (str_starts_with($q, 'good night')) $reply = 'Good night! 🌙 Rest well, and come back whenever you need academic help.';
+        $intent = 'bye';
+    }
+    return $reply === null ? null : ['reply' => $reply, 'intent' => $intent, 'course' => $lastCourse];
+}
+
+/** A greeting before a real question should not hide the academic intent. */
+function chat_flow_strip_greeting(string $q): string
+{
+    return trim(preg_replace('/^(?:hi|hii|hello|hey|heyy|hye|good morning|good afternoon|good evening)(?: (?:there|assistant|bot|chatbot))?[\s,.!?;:]+(?=\p{L}|\p{N})/u', '', $q, 1) ?? $q);
+}
+
 /** Standalone improvement requests refer to academic performance by default.
  *  Keep the match anchored: an unrelated target must pass the normal scope gate.
  */
@@ -349,6 +387,14 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     // Safety support above still takes precedence.
     if (in_array($previousIntent, ['model_plan_select', 'risk_subject_select'], true)) {
         return chat_plan_select($rec, $q, $authorized, $previousIntent === 'risk_subject_select');
+    }
+    // A normal greeting is not an unrelated question and does not need a cloud call.
+    // These routes remain below the mandatory choices and subject-selection checks.
+    if ($social = chat_flow_smalltalk($q, $lastCourse)) return $social;
+    $withoutGreeting = chat_flow_strip_greeting($q);
+    if ($withoutGreeting !== $q && $withoutGreeting !== '') {
+        $q = $withoutGreeting;
+        $message = $withoutGreeting;
     }
     $helpRequest = chat_flow_is_help_request($q);
     // A generic improvement request is a subject-selection conversation, not

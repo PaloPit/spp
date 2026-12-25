@@ -532,12 +532,8 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
         return $out("🔒 I can only **read** your records, never change them. Marks and attendance are entered by your lecturer. If you think something is wrong, please contact **" . ($co['lecturer'] ?? 'your lecturer') . '** or your academic advisor' . ($rec && $rec['advisorName'] ? ' (' . $rec['advisorName'] . ')' : '') . '.', 'readonly');
     }
 
-    // 2. greetings (only short messages, so "hi, what is my risk?" is answered, not just greeted)
-    if ($words <= 4 && (chat_word($q, 'hi', 'hello', 'hey', 'hye', 'salam', 'hai') || chat_has($q, 'good morning', 'good afternoon', 'good evening'))) {
-        return $out($hasData
-            ? "Hello $name! 😊 Your predicted risk is **{$rec['risk']}**. Ask me about your problematic course, any assessment score, attendance, your predicted final mark, why the model predicted this, or how to improve."
-            : "Hello $name! 😊 Ask me about study habits, attendance rules, or how the prediction model works.", 'greeting');
-    }
+    // Standalone greetings and polite conversation use the same strict rules.
+    if ($social = chat_flow_smalltalk($q, $lastCourse)) return $social;
 
     // 3. who are you / what can you do
     if (chat_has($q, 'who are you', 'what are you', 'what can you do', 'your name', 'what do you do') || ($words <= 2 && chat_word($q, 'help', 'menu'))) {
@@ -986,13 +982,6 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
     // 17. study habits / wellbeing
     if (chat_word($q, 'study', 'revision', 'revise', 'stress', 'stressed', 'sleep', 'tired', 'motivation', 'motivated', 'exam', 'exams', 'focus', 'procrastinate', 'procrastination') || chat_has($q, 'time management')) {
         return $out("📖 **Study & wellbeing tips:**\n• Build a weekly timetable with short, focused sessions (25 min work + 5 min break).\n• Start with the heaviest-weighted work: projects (30%) and the final exam (25%).\n• Sleep 7+ hours and take breaks; if stress is high, talk to your advisor or student services.\n(Study hours, sleep and stress are not used by the prediction model, but they matter for how you feel and cope.)", 'study');
-    }
-
-    if (chat_word($q, 'thanks', 'thank', 'thx', 'tq', 'terima')) {
-        return $out("You're welcome, $name! 😊 Good luck with your studies.", 'thanks');
-    }
-    if (chat_word($q, 'bye', 'goodbye', 'later')) {
-        return $out("Goodbye $name! 👋", 'bye');
     }
 
     return chat_flow_decline();
