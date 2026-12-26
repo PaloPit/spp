@@ -75,6 +75,67 @@ function chat_final_target_request(string $q): bool
         && chat_has($q, 'need', 'required', 'to pass', 'pass', 'get a', 'achieve', 'reach', 'target', 'minimum');
 }
 
+/** Share scenario recognition across the local and named-subject routes. */
+function chat_whatif_request(string $q): bool
+{
+    return (bool) preg_match('/\b(?:what if|suppose|assuming|assume|let\'s say|if (?:i|we) (?:get|got|score|scored|receive|received|obtain|obtained|earn|earned|achieve|achieved|have|had|increase|raise|improve|reduce|change|set|lower|drop)|if (?:my|the) (?:mid[ -]?term|assignments?|quiz(?:zes)?|participation|projects?|marks?|scores?)|what would happen|what happens if)\b/u', $q);
+}
+
+/** Extract explicit hypothetical percentages, in either word order.
+ * A number must be adjacent to an assessment with only approved connectors.
+ * Never use a course code, fraction, negative/out-of-range score, or
+ * conflicting scores as an input to the prediction model.
+ */
+function chat_whatif_scores(string $q, array $course): array
+{
+    $error = static fn(string $text): array => ['scores' => [], 'error' => $text];
+    $q = preg_replace('/\b[a-z]{4}\s*\d{4}\b/u', ' ', $q) ?? $q;
+    $name = chat_normalise((string) ($course['name'] ?? ''));
+    if ($name !== '') {
+        $q = preg_replace('/(?<![\p{L}\p{N}])' . preg_quote($name, '/') . '(?![\p{L}\p{N}])/u', ' ', $q) ?? $q;
+    }
+    if (preg_match('/\d\s*\/\s*\d|\d\s+out of\s+\d/u', $q)) {
+        return $error('Please express the hypothetical assessment mark as a percentage between 0 and 100.');
+    }
+    $aliases = [
+        'midterm' => 'mid[ -]?term',
+        'assignments' => 'assignments?',
+        'quizzes' => 'quiz(?:zes)?',
+        'participation' => 'participation',
+        'projects' => 'projects?',
+    ];
+    $number = '(?<![\p{L}\p{N}.\/+\-])([+\-]?\d+(?:\.\d+)?)(?![\p{L}\p{N}\/]|\.\d)';
+    $unit = '(?:\s*(?:%|percent\b|per cent\b))?';
+    $afterAssessment = '\s*(?:(?:marks?|scores?|grades?|results?)\s*)?(?:(?:is|are|was|were|be|will be|would be|becomes?|of|to|at|got|get|scored)\b\s*|[:=]\s*)?';
+    $beforeAssessment = $unit . '\s*(?:(?:marks?|points?)\b\s*)?(?:(?:in|on|for|at|to)\s+)?(?:(?:my|the)\s+)?';
+    $scores = $used = [];
+    foreach ($aliases as $key => $alias) {
+        $assessment = '\b(?:' . $alias . ')\b';
+        foreach (['/' . $assessment . $afterAssessment . $number . $unit . '/u',
+                  '/' . $number . $beforeAssessment . $assessment . '/u'] as $pattern) {
+            preg_match_all($pattern, $q, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+            foreach ($matches as $match) {
+                [$raw, $offset] = $match[1];
+                $value = (float) $raw;
+                if (!is_finite($value) || $value < 0 || $value > 100) {
+                    return $error('Each hypothetical assessment mark must be between 0% and 100%. Please correct the mark and try again.');
+                }
+                if ((isset($scores[$key]) && $scores[$key] !== $value)
+                    || (isset($used[$offset]) && $used[$offset] !== $key)) {
+                    return $error('I found ambiguous assessment marks. Please give one percentage per assessment, for example: midterm 70% and quizzes 85%.');
+                }
+                $scores[$key] = $value;
+                $used[$offset] = $key;
+            }
+        }
+    }
+    // Do not silently simulate only part of a multi-assessment request.
+    if ($scores && array_diff(chat_flow_advice_assessments($q), array_keys($scores))) {
+        return $error('Please give a separate hypothetical percentage for each assessment you want to change.');
+    }
+    return ['scores' => $scores, 'error' => null];
+}
+
 /** Recognize advice requests before returning a marks-only response. */
 function chat_flow_advice_assessments(string $q): array
 {
@@ -87,7 +148,7 @@ function chat_flow_advice_assessments(string $q): array
 
 function chat_flow_advice_request(string $q): bool
 {
-    if (chat_has($q, 'what if', 'suppose', 'how to enroll') || chat_final_target_request($q)) return false;
+    if (chat_whatif_request($q) || chat_has($q, 'how to enroll') || chat_final_target_request($q)) return false;
     return (bool) preg_match('/\b(?:improve|improving|improvement|recommendations?|study plan|priorit(?:y|ies)|focus (?:on|first|next)|(?:what|wat|wut) should i do|how (?:can|do) i (?:do better|get better))\b/u', $q)
         || (chat_flow_advice_assessments($q) && chat_word($q, 'tip', 'tips', 'advice', 'suggestion', 'suggestions'));
 }
@@ -119,7 +180,7 @@ function chat_flow_related(string $q): bool
         || (chat_word($q, 'course', 'courses', 'subject', 'subjects', 'class', 'classes')
             && chat_word($q, 'problem', 'problematic', 'weak', 'weakest', 'struggling', 'struggle', 'failing', 'worst', 'trouble'))
         || (bool) preg_match('/\b(?:academic|coursework|assessment[s]?|mid[ -]?term|assignment[s]?|quiz(?:zes)?|participation|attendance|lecturer[s]?|advisor[s]?|enroll(?:ed|ment)?|enrol(?:led|ment)?|semester|cgpa|gpa|predicted (?:mark|grade|final|risk)|prediction model|student performance|risk level|my (?:risk|grade[s]?|mark[s]?|score[s]?|result[s]?|performance|course[s]?|subject[s]?|status)|final (?:exam|mark|grade|result)|problematic (?:course|subject)|study (?:plan|tips|guide)|each subject|all subjects|enrolled subjects|grade weightage|pass or fail|will i pass|can i pass|model[- ]based|random forest|ridge regression)\b/u', $q)
-        || (chat_has($q, 'what if', 'suppose') && chat_word($q, 'projects', 'project', 'midterm', 'assignments', 'quizzes', 'participation'))
+        || (chat_whatif_request($q) && chat_word($q, 'projects', 'project', 'midterm', 'assignments', 'quizzes', 'participation'))
         || (bool) preg_match('/^(?:hi|hello|hey|hai|salam|help|menu|thanks|thank you|bye|goodbye|who are you|what can you do|how can i improve|why this prediction|how am i doing|what is my risk|which assessment should i improve first|how accurate is the prediction|bagaimana saya boleh meningkatkan prestasi akademik saya)[ ?.!,]*$/u', $q);
 }
 
@@ -408,7 +469,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     if (preg_match('/\b(?:another student|other students?|someone else|my friend|classmate)\b.{0,45}\b(?:marks?|grades?|scores?|records?|attendance|risk)\b/u', $q)) {
         return ['reply' => 'I can only provide your own academic records.', 'intent' => 'readonly', 'course' => null];
     }
-    if (chat_word($q, 'cgpa', 'gpa') || preg_match('/\b(?:change|edit|update|delete|remove|modify)\b.{0,25}\b(?:marks?|scores?|grades?|attendance|records?)\b/u', $q)) {
+    if (chat_word($q, 'cgpa', 'gpa') || (!chat_whatif_request($q) && preg_match('/\b(?:change|edit|update|delete|remove|modify)\b.{0,25}\b(?:marks?|scores?|grades?|attendance|records?)\b/u', $q))) {
         return chat_reply_local($user, $message, $rec, $lastCourse, false);
     }
     // The study-plan shortcut always asks first, even if another course was discussed.
@@ -434,7 +495,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     }
     if ($helpRequest) {
         if ($guidance = chat_flow_help_navigation($q)) return $guidance;
-        if (!$sub && preg_match('/\bmy (?:current |predicted )?risk(?: level)?\b/u', $q) && !chat_flow_advice_request($q)) {
+        if (!$sub && !chat_whatif_request($q) && preg_match('/\bmy (?:current |predicted )?risk(?: level)?\b/u', $q) && !chat_flow_advice_request($q)) {
             return chat_plan_prompt($rec, '', true);
         }
         if (!$sub && chat_word($q, 'study') && chat_word($q, 'plan', 'schedule', 'timetable') && !chat_word($q, 'marks', 'scores', 'risk')) {
@@ -442,19 +503,19 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         }
         if (!$sub && chat_word($q, 'marks', 'mark', 'grades', 'grade', 'scores', 'score') &&
             !chat_flow_advice_request($q) && !chat_word($q, 'predicted', 'prediction', 'final', 'risk', 'overall', 'average', 'pass', 'all')
-            && !chat_has($q, 'what if', 'suppose')) {
+            && !chat_whatif_request($q)) {
             return ['reply' => 'I can review your recorded marks. Which subject would you like to check? Enter the course name or code and the assessment, for example: **What are my quiz marks for BAXI1113?** You can also view your coursework in **My Risk Assessment**.', 'intent' => 'help', 'course' => null];
         }
         // A bare assessment-help request should clarify the student's goal,
         // not dump a generic improvement plan or attempt to complete the work.
-        if (chat_flow_advice_assessments($q) && !chat_has($q, 'what if', 'suppose')
+        if (chat_flow_advice_assessments($q) && !chat_whatif_request($q)
             && !chat_word($q, 'marks', 'mark', 'score', 'scores', 'grade', 'grades', 'result', 'results', 'risk', 'improve', 'tips', 'advice', 'plan', 'focus', 'prediction', 'predicted')) {
             return ['reply' => 'I can help you review your recorded coursework marks and suggest ways to improve. Tell me the subject and assessment, for example: **What are my quiz marks for Machine Learning?** or **Help me improve my assignments for Artificial Intelligence.**', 'intent' => 'help', 'course' => $sub['code'] ?? null];
         }
     }
     // Known project facts take priority over ambiguous aliases such as "AI".
     if (!$sub || preg_match('/\b(?:this system|this website|prediction model|model accuracy|random forest|ridge regression|ai academic assistant|student performance prediction)\b/u', $q)) {
-        if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) return chat_ollama_faq_reply($faq);
+        if (!chat_final_target_request($q) && !chat_whatif_request($q) && ($faq = chat_faq_answer($message))) return chat_ollama_faq_reply($faq);
         if (preg_match('/\b(?:this system|this website|prediction model|model accuracy|ai academic assistant|student performance prediction|random forest|ridge regression)\b/u', $q)) $sub = null;
     }
     if (preg_match('/\b(?:who benefits|who can use|who is this (?:system|website) for)\b/u', $q) && chat_has($q, 'system', 'website', 'project')) {
@@ -464,10 +525,35 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
     if (!$sub && $lastCourse && chat_flow_related($q) && preg_match('/\b(?:this|that|its|it)\b/u', $q)) {
         $sub = chat_flow_subject(strtolower($lastCourse), $catalogue);
     }
+    // Explicit hypothetical inputs remain local and must name a single course
+    // when there is more than one current enrollment. Never select the worst
+    // subject automatically for a hypothetical mark.
+    if (chat_whatif_request($q) && !chat_final_target_request($q)) {
+        if (chat_flow_unrelated_help($q)) return chat_flow_decline();
+        if (!$sub && !chat_flow_related($q)) return chat_flow_decline();
+        $mentioned = [];
+        foreach ($catalogue as $row) {
+            $code = strtoupper((string) ($row['code'] ?? ''));
+            $guide = spp_subject_tips_catalogue()[$code] ?? [];
+            $references = array_merge([(string) ($row['name'] ?? ''), strtolower($code)], $guide['aliases'] ?? []);
+            foreach ($references as $reference) {
+                if ($reference !== '' && chat_word($q, chat_normalise($reference))) {
+                    $mentioned[$code] = true;
+                    break;
+                }
+            }
+        }
+        if (count($mentioned) > 1) {
+            return ['reply' => 'Please simulate one subject at a time so I can use the correct marks.', 'intent' => 'clarify', 'course' => null];
+        }
+        if (!$sub && count(chat_plan_subjects($rec)) > 1) {
+            return ['reply' => 'Which subject would you like to simulate? Please include the subject and hypothetical mark in your question, for example: **What if I get 70% on my midterm for AI?**', 'intent' => 'clarify', 'course' => null];
+        }
+    }
     // Exact controls, English validation, scope, FAQ and subject resolution take
     // precedence. Eligible academic paraphrases may use Ollama's semantic route.
     // Preserve multi/assessment-specific advice and exact what-if calculations.
-    if ($allowLlmRouting && !(chat_flow_advice_request($q) && chat_flow_advice_assessments($q))) {
+    if ($allowLlmRouting && !chat_whatif_request($q) && !(chat_flow_advice_request($q) && chat_flow_advice_assessments($q))) {
         $route = chat_llm_classify($q, $sub, $catalogue);
         if ($route !== null) {
             $routed = chat_llm_dispatch($route, $user, $rec, $sub, $authorized, $catalogue);
@@ -488,7 +574,7 @@ function chat_flow_reply(array $user, string $message, ?array $rec, ?string $las
         if (chat_flow_advice_request($q)) {
             return chat_flow_model_advice($enrolled, $q, $authorized);
         }
-        if (chat_has($q, 'what if', 'suppose') || chat_final_target_request($q)) {
+        if (chat_whatif_request($q) || chat_final_target_request($q)) {
             // Use a single-course record to ensure the existing calculation cannot select a different course.
             $scoped = $rec; $scoped['courses'] = [$enrolled]; $scoped['pending'] = [];
             return chat_reply_local($user, $message, $scoped, $enrolled['code'], $authorized);

@@ -543,7 +543,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
 
     // 1. the bot can read, never change, the data
     if (preg_match('/\b(change|edit|update|fix|raise|increase|delete|remove|set|modify)\b.{0,25}\b(my )?(marks?|scores?|grades?|attendance|records?|results?)\b/u', $q)
-        && !preg_match('/\b(if|what if|suppose)\b/u', $q)) {
+        && !chat_whatif_request($q)) {
         return $out("🔒 I can only **read** your records, never change them. Marks and attendance are entered by your lecturer. If you think something is wrong, please contact **" . ($co['lecturer'] ?? 'your lecturer') . '** or your academic advisor' . ($rec && $rec['advisorName'] ? ' (' . $rec['advisorName'] . ')' : '') . '.', 'readonly');
     }
 
@@ -588,7 +588,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
     }
 
     // Matched static FAQ; Ollama may explain only those fixed facts.
-    if (!chat_final_target_request($q) && ($faq = chat_faq_answer($message))) {
+    if (!chat_final_target_request($q) && !chat_whatif_request($q) && ($faq = chat_faq_answer($message))) {
         return chat_ollama_faq_reply($faq);
     }
 
@@ -599,7 +599,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
         || chat_has($q, 'how am i doing', 'my performance', 'am i okay', 'am i ok');
     $asksPlan = chat_word($q, 'improve', 'better', 'advice', 'recommendation', 'plan', 'boost')
         || chat_has($q, 'how can i', 'what should i', 'what can i do');
-    if ($hasData && $asksRisk && $asksPlan) {
+    if ($hasData && $asksRisk && $asksPlan && !chat_whatif_request($q)) {
         $p = $rec['probs'];
         $w = chat_worst($rec);
         $r = CHAT_RISK_ICON[$rec['risk']] . " Your overall predicted risk is **{$rec['risk']}** (mainly driven by "
@@ -671,22 +671,17 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
         return $out($heading . "\n\n" . implode("\n\n", $sections), 'required_final', $single);
     }
 
-    // 5a. what-if: "what if I score 80 in projects?"
-    if (chat_has($q, 'what if', 'if i ', 'suppose', 'what would happen', 'what happens if', 'how much do i need', 'how many marks')) {
+    // 5a. What-if: simulate explicit marks without touching stored records.
+    if (chat_whatif_request($q) || chat_has($q, 'how much do i need', 'how many marks')) {
         $scores = null;
         $set = [];
         if ($hasData && $co) {
-            $scores = $co['scores'];
-            $alias = ['midterm' => 'mid-?term|mid term', 'assignments' => 'assignments?|coursework', 'quizzes' => 'quizzes|quiz', 'participation' => 'participation', 'projects' => 'projects?'];
-            foreach ($alias as $k => $re) {
-                if (preg_match('/(?:' . $re . ')\D{0,18}?(\d{1,3}(?:\.\d+)?)/u', $q, $m)
-                    || preg_match('/(\d{1,3}(?:\.\d+)?)\s*%?\s*(?:marks?\s*)?(?:in|for|on|to|at)?\s*(?:my |the )?(?:' . $re . ')/u', $q, $m)) {
-                    $v = (float) $m[1];
-                    if ($v >= 0 && $v <= 100) {
-                        $scores[$k] = $v;
-                        $set[] = $k;
-                    }
-                }
+            $parsed = chat_whatif_scores($q, $co);
+            if ($parsed['error'] !== null) return $out($parsed['error'], 'whatif', $co);
+            $scores = $co['scores']; // Copy, never update the database.
+            foreach ($parsed['scores'] as $key => $value) {
+                $scores[$key] = $value;
+                $set[] = $key;
             }
         }
         if (!$hasData) {
@@ -701,7 +696,7 @@ function chat_reply_local(array $user, string $message, ?array $rec, ?string $la
                 . '• Risk: ' . CHAT_RISK_ICON[$p['risk']] . ' **' . $p['risk'] . '** (now ' . $co['risk'] . ")\n"
                 . '• Chance of a D or F: **' . chat_pct($p['probs']['High Risk']) . '** (now ' . chat_pct($co['probs']['High Risk']) . ")\n\n"
                 . ($better > 0.5 ? 'That would lift your predicted mark by about ' . chat_fmt($better) . ' marks. ' : ($better < -0.5 ? 'That would lower your predicted mark by about ' . chat_fmt(-$better) . ' marks. ' : 'That would barely change the prediction. '))
-                . 'This is a model estimate, not a promise. Your real result depends on the final exam too.', 'whatif', $co);
+                . 'This is a model estimate, not a promise. Your recorded marks have not changed. Your real result depends on the final exam too.', 'whatif', $co);
         }
         return $out("🧪 I can try a scenario for you. Tell me which assessment and what mark, for example *\"What if I score 80 in projects?\"* or *\"What if my midterm was 70 and quizzes 85?\"*", 'whatif');
     }
