@@ -480,7 +480,21 @@ function chat_reply(array $user, string $message, ?array $rec, ?string $lastCour
     if (!chat_language_is_english($message, $catalogue)) {
         return chat_language_decline();
     }
-    return chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, $catalogue, $previousIntent);
+    $result = chat_flow_reply($user, $message, $rec, $lastCourse, $academicAuthorized, $catalogue, $previousIntent);
+    // Add a friendly opening to local predicted-grade answers only.
+    // Do not duplicate an accepted LLM introduction or touch risk-only,
+    // pending enrollment, unavailable-data, or conversation-control responses.
+    if (($result['intent'] ?? '') === 'final'
+        && ($result['llm_generated'] ?? false) !== true
+        && !chat_word(chat_normalise($message), 'risk', 'risks')
+        && str_starts_with($result['reply'], '🎯 **')
+        && str_contains($result['reply'], 'predicted final mark')) {
+        $intro = empty($result['course'])
+            ? 'Here are your predicted final grades based on your current coursework performance.'
+            : 'Here is your predicted final grade based on your current coursework performance.';
+        $result['reply'] = $intro . "\n\n" . $result['reply'];
+    }
+    return $result;
 }
 
 function chat_reply_local(array $user, string $message, ?array $rec, ?string $lastCourse = null, bool $academicAuthorized = false): array
