@@ -47,12 +47,20 @@ async function loadStaffInvitations() {
   const req = ++staffInviteListRequest;
   const wrap = $('staff-invite-history');
   wrap.textContent = 'Loading invitations…';
+  sppClearPager('staff-invite-history');
   try {
     const d = await api('staff_invitations.php');
     if (req !== staffInviteListRequest) return;
-    const rows = Array.isArray(d.invitations) ? d.invitations : [];
-    if (!rows.length) { wrap.innerHTML = emptyNote('No invitations created yet.'); return; }
-    const body = rows.map(r => {
+    renderStaffInvitationPage(Array.isArray(d.invitations) ? d.invitations : []);
+  } catch (e) {
+    if (req === staffInviteListRequest) wrap.textContent = e.message;
+  }
+}
+function renderStaffInvitationPage(rows, page = 1) {
+    const wrap = $('staff-invite-history');
+    if (!rows.length) { wrap.innerHTML = emptyNote('No invitations created yet.'); sppClearPager('staff-invite-history'); return; }
+    const pagination = sppPage(rows, page);
+    const body = pagination.rows.map(r => {
       const active = r.status === 'Active';
       const id = Number(r.id);
       const color = active ? 'var(--green)' : 'var(--text3)';
@@ -64,9 +72,7 @@ async function loadStaffInvitations() {
         <td><span class="badge" style="color:${color}">${esc(r.status)}</span></td><td>${action}</td></tr>`;
     }).join('');
     wrap.innerHTML = '<table><thead><tr><th>Staff ID</th><th>Email</th><th>Role</th><th>Issued by</th><th>Created</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead><tbody>' + body + '</tbody></table>';
-  } catch (e) {
-    if (req === staffInviteListRequest) wrap.textContent = e.message;
-  }
+    sppPager('staff-invite-history', pagination, next => renderStaffInvitationPage(rows, next), 'invitations');
 }
 async function createStaffInvitation() {
   const btn = $('staff-invite-create-btn');
@@ -292,12 +298,19 @@ async function deleteAdminSubject(index, button) {
 async function loadAdminActivity() {
   const wrap = $('admin-activity-table');
   wrap.textContent = 'Loading activity…';
+  sppClearPager('admin-activity-table');
   try {
     const d = await api('admin_management.php?view=activity');
-    const body = d.rows.map(r => '<tr><td>' + esc(r.created_at) + '</td><td>' + esc(r.actor_user_id) + '</td><td>' + esc(r.target_user_id) + '</td><td>' +
+    renderAdminActivityPage(d.rows);
+  } catch (e) { wrap.textContent = e.message; }
+}
+function renderAdminActivityPage(rows, page = 1) {
+    const wrap = $('admin-activity-table');
+    const pagination = sppPage(rows, page);
+    const body = pagination.rows.map(r => '<tr><td>' + esc(r.created_at) + '</td><td>' + esc(r.actor_user_id) + '</td><td>' + esc(r.target_user_id) + '</td><td>' +
       esc(adminRoleName(r.target_role)) + '</td><td>' + (r.action === 'suspended' ? 'Suspended' : 'Reactivated') + '</td><td>' + esc(r.reason) + '</td></tr>').join('');
     wrap.innerHTML = body ? adminTable(['Date / Time','Admin ID','Account ID','Role','Action','Reason'], body) : emptyNote('No account access changes yet.');
-  } catch (e) { wrap.textContent = e.message; }
+    sppPager('admin-activity-table', pagination, next => renderAdminActivityPage(rows, next), 'records');
 }
 function adminView(render) {
   clearStaffInvitation();

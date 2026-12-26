@@ -123,8 +123,22 @@ function academic_history(PDO $pdo, array $user): array
     return $rows;
 }
 
-/** Filtered snapshot, bounded to 501 rows so a large report can be narrowed before export. */
-function academic_report(PDO $pdo, array $user, string $semester, string $risk, string $q): array
+/** Common page size for all academic-centre records. */
+const ACADEMIC_PAGE_SIZE = 20;
+
+function academic_page_info(int $total, int $requestedPage = 1): array
+{
+    $pages = max(1, (int) ceil($total / ACADEMIC_PAGE_SIZE));
+    $page = max(1, min($pages, $requestedPage));
+    $offset = ($page - 1) * ACADEMIC_PAGE_SIZE;
+    return ['total' => $total, 'pages' => $pages, 'page' => $page, 'offset' => $offset,
+        'start' => $total ? $offset + 1 : 0, 'end' => min($total, $offset + ACADEMIC_PAGE_SIZE)];
+}
+
+/** Count the complete filtered report and retrieve just one page.
+ * Full print mode remains bounded to 500 rows, not the current 20-row page.
+ */
+function academic_report(PDO $pdo, array $user, string $semester, string $risk, string $q, int $requestedPage = 1, bool $printRequested = false): array
 {
     [$where, $args] = academic_scope($user);
     $where .= ' AND e.semester = ?';
@@ -136,14 +150,27 @@ function academic_report(PDO $pdo, array $user, string $semester, string $risk, 
         $where .= ' AND p.id IS NULL';
     }
     if ($q !== '') {
-        $where .= ' AND (sr.matric_no LIKE ? OR sr.full_name LIKE ? OR c.code LIKE ? OR c.name LIKE ?)';
-        array_push($args, ...array_fill(0, 4, '%' . $q . '%'));
+        // Treat literal % and _ like the dashboard's substring search.
+        $pattern = '%' . strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $where .= $user['role'] === 'student'
+            ? " AND (c.code LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!')"
+            : " AND (sr.matric_no LIKE ? ESCAPE '!' OR sr.full_name LIKE ? ESCAPE '!' OR c.code LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!')";
+        array_push($args, ...array_fill(0, $user['role'] === 'student' ? 2 : 4, $pattern));
     }
+    $base = academic_base_sql() . " WHERE $where";
+    $count = $pdo->prepare('SELECT COUNT(*)' . $base);
+    $count->execute($args);
+    $info = academic_page_info((int) $count->fetchColumn(), $requestedPage);
+    $print = $printRequested && $info['total'] > 0 && $info['total'] <= 500;
+    $limit = $print ? 500 : ACADEMIC_PAGE_SIZE;
+    $offset = $print ? 0 : $info['offset'];
     $st = $pdo->prepare('SELECT sr.matric_no, sr.full_name, c.code, c.name AS course_name,
         e.semester, e.final_score, p.predicted_total, p.predicted_grade, p.risk_level, p.created_at AS predicted_at'
-        . academic_base_sql() . " WHERE $where ORDER BY sr.full_name, sr.matric_no, c.code, e.id LIMIT 501");
+        . $base . " ORDER BY sr.full_name, sr.matric_no, c.code, e.id LIMIT $limit OFFSET $offset");
     $st->execute($args);
-    return $st->fetchAll();
+    $info['rows'] = $st->fetchAll();
+    $info['print'] = $print;
+    return $info;
 }
 
 function academic_publish(PDO $pdo, array $user, string $title, string $message, string $audience): void

@@ -59,7 +59,7 @@ function toggleChip(type) {
 }
 function clearRosterSearch() { $('roster-search').value = ''; renderAdviseeTable(); }
 
-function renderAdviseeTable() {
+function renderAdviseeTable(page = 1) {
   const tbody = $('roster-tbody');
   const q = $('roster-search').value.trim().toLowerCase();
   $('clear-search').classList.toggle('hidden', !q);
@@ -67,6 +67,7 @@ function renderAdviseeTable() {
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2.5rem 1rem;color:var(--text3)">
       <div style="font-size:2.2rem;margin-bottom:0.5rem">📂</div>
       <div style="font-weight:700;color:var(--text)">No advisees assigned yet</div></td></tr>`;
+    sppClearPager('roster-tbody');
     return;
   }
   const rows = ADVISEES.filter(r => {
@@ -82,9 +83,11 @@ function renderAdviseeTable() {
       <div style="font-size:1.8rem;margin-bottom:0.5rem">🔍</div>
       <div style="font-weight:600;color:var(--text2)">No advisees found</div>
       <div style="font-size:0.8rem">Try another keyword or switch the risk filters back on.</div></td></tr>`;
+    sppClearPager('roster-tbody');
     return;
   }
-  tbody.innerHTML = rows.map(r => `<tr>
+  const pagination = sppPage(rows, page);
+  tbody.innerHTML = pagination.rows.map(r => `<tr>
       <td><span class="badge">${esc(r.matric)}</span></td>
       <td><strong>${esc(r.name)}</strong></td>
       <td>${r.attendance != null ? fmt(r.attendance) + '%' : '—'}</td>
@@ -93,6 +96,7 @@ function renderAdviseeTable() {
       <td>${riskBadge(r.risk)}</td>
       <td><button class="btn btn-ghost btn-sm" data-m="${esc(r.matric)}" onclick="openDetail(this.dataset.m)">🔍 View</button></td>
     </tr>`).join('');
+  sppPager('roster-tbody', pagination, renderAdviseeTable, 'advisees');
 }
 
 // ---------------- Detail ----------------
@@ -117,11 +121,16 @@ function renderDetail() {
   const w = worstCourse(r);
   cs.innerHTML = r.courses.map(c => `<option value="${c.enrollmentId}">${esc(c.code)} – ${esc(c.name)} (${c.risk})</option>`).join('') || '<option value="">No courses</option>';
   if (w) cs.value = w.enrollmentId;
-  $('detail-subjects').innerHTML = courseTable(r);
+  renderAdvisorSubjects(r);
   $('detail-actions').innerHTML = recCards(advisorActions(r));
   renderNotes(r.notes);
   $('note-status').textContent = '';
   renderDetailCourse();
+}
+function renderAdvisorSubjects(record, page = 1) {
+  const pagination = sppPage(record.courses, page);
+  $('detail-subjects').innerHTML = courseTable({ ...record, courses: pagination.rows });
+  sppPager('detail-subjects', pagination, next => renderAdvisorSubjects(record, next), 'subjects');
 }
 function renderDetailCourse() {
   const r = findRec($('detail-select').value);
@@ -138,11 +147,13 @@ function renderDetailCourse() {
   $('detail-pred').innerHTML = predictionSummary(co);
   $('detail-drivers').innerHTML = driversHtml(co);
 }
-function renderNotes(notes) {
-  $('note-history').innerHTML = !notes || !notes.length ? emptyNote('No advising notes yet.')
-    : notes.map(n => `<div class="rec-card"><span class="rec-icon">📝</span><div>
+function renderNotes(notes, page = 1) {
+  const pagination = sppPage(notes || [], page);
+  $('note-history').innerHTML = !pagination.total ? emptyNote('No advising notes yet.')
+    : pagination.rows.map(n => `<div class="rec-card"><span class="rec-icon">📝</span><div>
         <div style="font-size:0.75rem;color:var(--text3);margin-bottom:0.2rem">${esc(n.by || 'Advisor')} · ${whenText(n.when)}</div>
         <div style="white-space:pre-wrap">${esc(n.text)}</div></div></div>`).join('');
+  sppPager('note-history', pagination, next => renderNotes(notes, next), 'notes');
 }
 // Advisor-level actions: different from lecturer interventions (those are per-course teaching help)
 function advisorActions(r) {

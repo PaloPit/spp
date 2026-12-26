@@ -1988,3 +1988,17 @@ a.btn {
 }
 .password-rules li[data-met="true"] { color: var(--green); }
 #register-panel .field-error[hidden] { display: none; }
+
+/* Matches existing Previous/Next list controls across all dashboards. */
+.record-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin: .75rem 0;
+  font-size: .8rem;
+  color: var(--text3);
+}
+.record-pager[hidden] { display: none; }
+.record-pager-buttons { display: flex; gap: .5rem; align-items: center; }

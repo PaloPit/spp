@@ -26,6 +26,58 @@ function esc(s) {
 function fmt(n) { return n == null ? '—' : String(+Number(n).toFixed(1)); }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
+
+// Standard list pagination: filter the complete list first, then show 20 rows.
+const SPP_PAGE_SIZE = 20;
+function sppPage(rows, requested = 1) {
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / SPP_PAGE_SIZE));
+  const page = Math.max(1, Math.min(pages, Math.floor(Number(requested) || 1)));
+  const offset = (page - 1) * SPP_PAGE_SIZE;
+  return { rows: rows.slice(offset, offset + SPP_PAGE_SIZE), total, pages, page,
+    start: total ? offset + 1 : 0, end: Math.min(total, offset + SPP_PAGE_SIZE) };
+}
+// Place the pager outside a table's scroll container. Only the controls
+// disappear on a single page; the count stays visible for nonempty lists.
+function sppPager(anchorId, info, onPage, noun = 'records') {
+  const element = $(anchorId);
+  if (!element) return;
+  const anchor = element.tagName === 'TBODY' ? (element.closest('.table-wrap') || element.closest('table')) : element;
+  if (!anchor) return;
+  const id = anchorId + '-page-controls';
+  let pager = $(id);
+  if (!pager) {
+    pager = document.createElement('div');
+    pager.id = id;
+    pager.className = 'record-pager';
+    anchor.insertAdjacentElement('afterend', pager);
+  }
+  pager.replaceChildren();
+  pager.hidden = !info.total;
+  if (!info.total) return;
+  const status = document.createElement('span');
+  status.setAttribute('aria-live', 'polite');
+  status.textContent = 'Showing ' + info.start + '–' + info.end + ' of ' + info.total + ' ' + noun;
+  pager.append(status);
+  if (info.pages <= 1) return;
+  const controls = document.createElement('span');
+  controls.className = 'record-pager-buttons';
+  [['← Previous', info.page - 1, info.page === 1], ['Next →', info.page + 1, info.page === info.pages]].forEach(([label, page, disabled]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost btn-sm';
+    button.textContent = label;
+    button.disabled = disabled;
+    button.addEventListener('click', () => onPage(page));
+    controls.append(button);
+  });
+  pager.append(controls);
+}
+function sppClearPager(anchorId) {
+  const pager = $(anchorId + '-page-controls');
+  if (pager) { pager.replaceChildren(); pager.hidden = true; }
+}
+
 // ============================================================
 // SESSION  (owned by PHP: login.php / logout.php; the page receives it as window.SPP_SESSION)
 // ============================================================

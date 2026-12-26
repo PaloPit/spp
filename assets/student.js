@@ -30,13 +30,16 @@ async function loadStudent() {
 }
 
 // Courses the student has enrolled in but that have no marks yet
-function renderPending() {
-  const p = (REC && REC.pending) || [];
+function renderPending(page = 1) {
+  const items = (REC && REC.pending) || [];
+  const pagination = sppPage(items, page);
+  const p = pagination.rows;
   $('stu-pending').innerHTML = p.length ? `<div class="card" style="padding:1rem 1.25rem">
       <div class="card-title" style="margin-bottom:0.5rem">⏳ Enrolled, awaiting marks</div>
       ${p.map(c => `<div class="rec-card"><span class="rec-icon">📘</span><div><strong>${esc(courseLabel(c))}</strong> <span style="color:var(--text3)">(${esc(c.semester)})</span><br>
         <span style="font-size:0.8rem;color:var(--text2)">Your lecturer has not entered your marks yet</span></div></div>`).join('')}
     </div>` : '';
+  sppPager('stu-pending', pagination, renderPending, 'subjects');
 }
 
 function renderCourseSelect() {
@@ -74,12 +77,18 @@ function renderStudentView() {
   const wb = wellbeingNotes(REC);
   $('stu-wellbeing').innerHTML = wb.length ? `<div class="alert alert-info">💬 ${wb.map(esc).join(' · ')}. Student services and your advisor can help.</div>` : '';
   riskBanner($('stu-banner'), 'Current outlook: ' + ({'High Risk':'Needs urgent support','Medium Risk':'Watch closely','Low Risk':'On track'}[REC.risk] || REC.risk), REC.risk);
-  $('stu-subjects-table-wrap').innerHTML = courseTable(REC, {
-    action: co => `<button class="btn btn-ghost btn-sm" data-course="${esc(courseLabel(co))}" onclick="askAiAboutCourse(this.dataset.course)" title="Ask AI about this course">💬 Ask AI</button>`
-  });
+  renderStudentSubjects();
   if (!CUR || !REC.courses.some(c => c.enrollmentId === CUR.enrollmentId)) CUR = worstCourse(REC);
   renderCourseSelect();
   renderCourseDetail();
+}
+
+function renderStudentSubjects(page = 1) {
+  const pagination = sppPage((REC && REC.courses) || [], page);
+  $('stu-subjects-table-wrap').innerHTML = courseTable({ ...REC, courses: pagination.rows }, {
+    action: co => `<button class="btn btn-ghost btn-sm" data-course="${esc(courseLabel(co))}" onclick="askAiAboutCourse(this.dataset.course)" title="Ask AI about this course">💬 Ask AI</button>`
+  });
+  sppPager('stu-subjects-table-wrap', pagination, renderStudentSubjects, 'subjects');
 }
 
 function renderCourseDetail() {
@@ -557,6 +566,8 @@ let ENR = {
     maxSubjects: 6
 };
 
+let enrMinePage = 1, enrCatalogPage = 1;
+
 function enrollmentCount() {
     if (Number.isInteger(ENR.subjectCount) && ENR.subjectCount >= 0) return ENR.subjectCount;
     // Compatibility with an older API while the updated files are deployed.
@@ -604,8 +615,8 @@ async function loadEnroll() {
     }
 
     renderEnrollmentLimit();
-    renderEnrollMine();
-    renderEnrollCatalog();
+    renderEnrollMine(enrMinePage);
+    renderEnrollCatalog(enrCatalogPage);
 }
 
 function lecturersText(c) {
@@ -616,7 +627,9 @@ function lecturersText(c) {
 
 
 // DISPLAY ENROLLED COURSES
-function renderEnrollMine() {
+function renderEnrollMine(page = 1) {
+    const pagination = sppPage(ENR.mine, page);
+    enrMinePage = pagination.page;
     const th = 'padding:0.6rem 0.75rem';
     const td = 'padding:0.7rem 0.75rem';
 
@@ -635,7 +648,7 @@ function renderEnrollMine() {
             </thead>
 
             <tbody>
-                ${ENR.mine.map(c => `
+                ${pagination.rows.map(c => `
                     <tr style="border-bottom:1px solid var(--border)">
 
                         <td style="${td}">
@@ -690,11 +703,12 @@ function renderEnrollMine() {
         : emptyNote(
             'You have not enrolled in any course yet. Pick one below.'
         );
+    sppPager('enr-mine', pagination, renderEnrollMine, 'subjects');
 }
 
 
 // DISPLAY AVAILABLE COURSES
-function renderEnrollCatalog() {
+function renderEnrollCatalog(page = 1) {
     const q = (
         $('enr-search').value || ''
     ).trim().toLowerCase();
@@ -708,6 +722,8 @@ function renderEnrollCatalog() {
         ).toLowerCase().includes(q)
     );
 
+    const pagination = sppPage(list, page);
+    enrCatalogPage = pagination.page;
     const th = 'padding:0.6rem 0.75rem';
     const td = 'padding:0.7rem 0.75rem';
 
@@ -724,7 +740,7 @@ function renderEnrollCatalog() {
             </thead>
 
             <tbody>
-                ${list.map(c => `
+                ${pagination.rows.map(c => `
                     <tr style="border-bottom:1px solid var(--border)">
 
                         <td style="${td}">
@@ -765,6 +781,7 @@ function renderEnrollCatalog() {
                 ? 'No course matches your search.'
                 : 'No courses are available yet. Ask your lecturer to add their courses.'
         );
+    sppPager('enr-catalog', pagination, renderEnrollCatalog, 'subjects');
 }
 
 

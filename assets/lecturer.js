@@ -246,29 +246,34 @@ async function renderCourses() {
   renderMyCourses();
   renderCatalog();
 }
-function renderMyCourses() {
+function renderMyCourses(page = 1) {
+  const pagination = sppPage(LC.mine, page);
   const th = 'padding:0.6rem 0.75rem', td = 'padding:0.7rem 0.75rem';
   $('crs-mine').innerHTML = LC.mine.length ? `<div style="font-size:0.8rem;color:var(--text3);margin-bottom:0.6rem">${LC.mine.length} of 5 subjects assigned</div><table style="width:100%;border-collapse:collapse;font-size:0.875rem">
     <thead><tr style="border-bottom:2px solid var(--border);text-align:left;color:var(--text2)"><th style="${th}">Course</th><th style="${th}">Lecturers</th><th style="${th}">Enrolled</th><th style="${th}">Awaiting marks</th><th style="${th}"></th></tr></thead>
-    <tbody>${LC.mine.map(c => `<tr style="border-bottom:1px solid var(--border)">
+    <tbody>${pagination.rows.map(c => `<tr style="border-bottom:1px solid var(--border)">
       <td style="${td}"><strong>${esc(c.code)}</strong> - ${esc(c.name)}</td><td style="${td}">${lecNames(c)}</td>
       <td style="${td}">${c.enrolled}</td><td style="${td}">${c.pending ? `<span class="badge" style="background:rgba(255,170,0,0.14);color:var(--yellow)">${c.pending}</span>` : '0'}</td>
       <td style="${td};text-align:right;white-space:nowrap">
         <button class="btn btn-primary btn-sm" onclick="goAddMarks(${c.id})">➕ Enter marks</button>
         <button class="btn btn-ghost btn-sm" onclick="removeCourse(${c.id})" title="Stop teaching this course">Remove</button></td></tr>`).join('')}</tbody></table>`
     : emptyNote('You have not added any course yet. Pick the courses you teach from the catalogue. Ask an academic advisor if a course is missing.');
+  sppPager('crs-mine', pagination, renderMyCourses, 'subjects');
 }
-function renderCatalog() {
+function renderCatalog(page = 1) {
   if (LC.mine.length >= 5) {
     $('crs-catalog').innerHTML = emptyNote('You have reached the maximum of 5 subjects. Remove a subject before adding another.');
+    sppClearPager('crs-catalog');
     return;
   }
   const q = ($('crs-search').value || '').trim().toLowerCase();
   const list = LC.catalog.filter(c => !c.mine && (!q || (c.code + ' ' + c.name + ' ' + c.lecturers.join(' ')).toLowerCase().includes(q)));
-  $('crs-catalog').innerHTML = list.length ? list.map(c => `<div class="rec-card" style="align-items:center"><div style="flex:1"><strong>${esc(c.code)}</strong> - ${esc(c.name)}
+  const pagination = sppPage(list, page);
+  $('crs-catalog').innerHTML = list.length ? pagination.rows.map(c => `<div class="rec-card" style="align-items:center"><div style="flex:1"><strong>${esc(c.code)}</strong> - ${esc(c.name)}
       <div style="font-size:0.75rem;color:var(--text3)">${c.lecturers.length ? 'Also taught by ' + esc(c.lecturers.join(', ')) : 'No lecturer yet'}</div></div>
       <button class="btn btn-primary btn-sm" onclick="addCourse(${c.id})">➕ Add to my course</button></div>`).join('')
     : emptyNote(LC.catalog.some(c => !c.mine) ? 'No course matches your search.' : 'Every course in the catalogue is already in your list.');
+  sppPager('crs-catalog', pagination, renderCatalog, 'subjects');
 }
 async function courseAction(body, okAlertId) {
   try {
@@ -319,7 +324,9 @@ async function renderAdd() {
     sel.innerHTML = '<option value="">You have no courses yet</option>';
     $('add-student').innerHTML = '';
     $('add-student-hint').innerHTML = '📚 Add the courses you teach under <a href="#" onclick="showView(\'courses\');return false">My Courses</a> first.';
+    ADD.students = [];
     $('add-roster-tbody').innerHTML = '';
+    sppClearPager('add-roster-tbody');
     return;
   }
   sel.innerHTML = LC.mine.map(c => `<option value="${c.id}">${esc(c.code)} - ${esc(c.name)} (${c.pending} awaiting marks)</option>`).join('');
@@ -358,13 +365,16 @@ function fillStudentOptions() {
       (done.length ? `<optgroup label="✓ Marks entered (${done.length})">${done.map(opt).join('')}</optgroup>` : '');
   if (list.some(s => String(s.enrollmentId) === keep)) sel.value = keep;
 }
-const filterAddStudents = debounce(() => { fillStudentOptions(); if ($('add-student').value) pickAddStudent(); }, 200);
-function renderAddRoster() {
-  $('add-roster-tbody').innerHTML = ADD.students.length ? ADD.students.slice(0, 300).map(s => `<tr style="cursor:pointer" onclick="selectAddStudent(${s.enrollmentId})">
+const filterAddStudents = debounce(() => { fillStudentOptions(); if ($('add-student').value) pickAddStudent(); renderAddRoster(); }, 200);
+function renderAddRoster(page = 1) {
+  const q = ($('add-student-filter').value || '').trim().toLowerCase();
+  const rows = ADD.students.filter(s => !q || (s.matric + ' ' + s.name).toLowerCase().includes(q));
+  const pagination = sppPage(rows, page);
+  $('add-roster-tbody').innerHTML = rows.length ? pagination.rows.map(s => `<tr style="cursor:pointer" onclick="selectAddStudent(${s.enrollmentId})">
       <td><span class="badge">${esc(s.matric)}</span></td><td>${esc(s.name)}</td>
       <td>${s.hasMarks ? '✓' : '<span style="color:var(--yellow)">⏳</span>'}</td><td>${s.risk ? riskBadge(s.risk) : '—'}</td></tr>`).join('')
-    + (ADD.students.length > 300 ? `<tr><td colspan="4" style="color:var(--text3)">Showing 300 of ${ADD.students.length}. Use the dropdown to find the rest.</td></tr>` : '')
-    : `<tr><td colspan="4" style="color:var(--text3);padding:1rem">No student has enrolled in this course yet.</td></tr>`;
+    : `<tr><td colspan="4" style="color:var(--text3);padding:1rem">${ADD.students.length ? 'No student matches your search.' : 'No student has enrolled in this course yet.'}</td></tr>`;
+  sppPager('add-roster-tbody', pagination, renderAddRoster, 'students');
 }
 function selectAddStudent(enrollmentId) { $('add-student').value = String(enrollmentId); pickAddStudent(); }
 function pickAddStudent() {
